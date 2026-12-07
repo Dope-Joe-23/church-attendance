@@ -16,6 +16,15 @@ export const churchSiteApi = {
     return response.data;
   },
 
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append('image', file);
+    const response = await apiClient.post('/site/editor/upload-image/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
   async publish() {
     const response = await apiClient.post('/site/editor/publish/');
     return response.data;

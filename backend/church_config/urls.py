@@ -36,3 +36,6 @@ urlpatterns = [
     path('api/public/register/', PublicMemberRegistrationView.as_view(), name='public_member_registration'),
     path('api/site/', include('church_site.urls')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

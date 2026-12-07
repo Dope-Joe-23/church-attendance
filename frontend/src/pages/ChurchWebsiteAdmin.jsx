@@ -5,6 +5,7 @@ import {
   MdEvent,
   MdInfo,
   MdPalette,
+  MdPhotoLibrary,
   MdPublic,
   MdStore,
 } from 'react-icons/md';
@@ -18,6 +19,7 @@ const editorSections = [
   { id: 'identity', label: 'Church identity', icon: MdPublic },
   { id: 'welcome', label: 'Welcome section', icon: MdInfo },
   { id: 'programs', label: 'Programs', icon: MdEvent },
+  { id: 'gallery', label: 'Photo gallery', icon: MdPhotoLibrary },
   { id: 'announcements', label: 'Announcements', icon: MdCampaign },
   { id: 'story', label: 'History & beliefs', icon: MdInfo },
   { id: 'shop', label: 'Church shop', icon: MdStore },
@@ -27,7 +29,8 @@ const editorSections = [
 const sectionDescriptions = {
   identity: 'Set the name and details visitors see throughout your website.',
   welcome: 'Write a warm introduction and choose an optional hero image.',
-  programs: 'Share upcoming gatherings, services, and special programs.',
+  programs: 'Share upcoming gatherings, services, and special programs with photos.',
+  gallery: 'Choose photos that show the life and community of your church.',
   announcements: 'Post timely updates for your church community.',
   story: 'Tell visitors about your history and statement of faith.',
   shop: 'Show featured items or connect visitors to your external shop.',
@@ -39,14 +42,15 @@ const fieldGroups = {
     { name: 'church_name', label: 'Church name', required: true },
     { name: 'tagline', label: 'Tagline' },
     { name: 'location', label: 'City or location' },
-    { name: 'logo_url', label: 'Logo image URL', type: 'url', hint: 'Use a public HTTPS image URL. Leave blank to use the current church logo.' },
+    { name: 'logo_url', label: 'Church logo', type: 'image', hint: 'Upload a JPEG, PNG, or WebP image, or paste a public image URL.' },
   ],
   welcome: [
     { name: 'hero_title', label: 'Welcome headline', required: true },
     { name: 'hero_body', label: 'Welcome message', type: 'textarea', rows: 4 },
-    { name: 'hero_image_url', label: 'Hero image URL', type: 'url', hint: 'Optional. Use a public HTTPS image URL.' },
+    { name: 'hero_image_url', label: 'Hero background image', type: 'image', hint: 'Upload a JPEG, PNG, or WebP image, or paste a public image URL.' },
   ],
   story: [
+    { name: 'history_image_url', label: 'Our story image', type: 'image', hint: 'Optional photo displayed beside your church history.' },
     { name: 'history', label: 'Church history', type: 'textarea', rows: 6 },
     { name: 'statement_of_faith', label: 'Statement of faith', type: 'textarea', rows: 6 },
   ],
@@ -68,6 +72,7 @@ const fieldGroups = {
 const repeatableGroups = {
   programs: {
     title: 'Upcoming programs',
+    itemLabel: 'Program',
     addLabel: 'Add program',
     fieldName: 'programs',
     template: { title: '', date: '', time: '', location: '', description: '' },
@@ -77,10 +82,12 @@ const repeatableGroups = {
       { name: 'time', label: 'Time' },
       { name: 'location', label: 'Location' },
       { name: 'description', label: 'Details', type: 'textarea', rows: 3 },
+      { name: 'image_url', label: 'Event photo', type: 'image', hint: 'Optional photo displayed on the event card.' },
     ],
   },
   announcements: {
     title: 'Announcements',
+    itemLabel: 'Announcement',
     addLabel: 'Add announcement',
     fieldName: 'announcements',
     template: { title: '', body: '', date: '' },
@@ -88,17 +95,30 @@ const repeatableGroups = {
       { name: 'title', label: 'Announcement title', required: true },
       { name: 'date', label: 'Date or label' },
       { name: 'body', label: 'Message', type: 'textarea', rows: 4 },
+      { name: 'image_url', label: 'Announcement photo', type: 'image' },
+    ],
+  },
+  gallery: {
+    title: 'Church photo gallery',
+    itemLabel: 'Photo',
+    addLabel: 'Add photo',
+    fieldName: 'gallery_items',
+    template: { image_url: '', caption: '' },
+    fields: [
+      { name: 'image_url', label: 'Gallery photo', type: 'image', required: true },
+      { name: 'caption', label: 'Caption' },
     ],
   },
   shop: {
     title: 'Featured items',
+    itemLabel: 'Featured item',
     addLabel: 'Add featured item',
     fieldName: 'shop_items',
     template: { name: '', description: '', image_url: '', url: '' },
     fields: [
       { name: 'name', label: 'Item name', required: true },
       { name: 'description', label: 'Short description' },
-      { name: 'image_url', label: 'Image URL', type: 'url' },
+      { name: 'image_url', label: 'Item image', type: 'image' },
       { name: 'url', label: 'Item link', type: 'url', hint: 'Optional. The shop URL is used when this is blank.' },
     ],
   },
@@ -114,27 +134,107 @@ const getErrorMessage = (error) => {
   return 'The website could not be updated. Please try again.';
 };
 
-const WebsiteField = ({ field, value, onChange }) => (
-  <label className={`website-editor-field ${field.type === 'color' ? 'color-field' : ''}`}>
-    <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
-    {field.type === 'textarea' ? (
-      <textarea
-        rows={field.rows || 3}
-        value={value}
-        required={field.required}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    ) : (
-      <input
-        type={field.type || 'text'}
-        value={value}
-        required={field.required}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    )}
-    {field.hint && <small>{field.hint}</small>}
-  </label>
-);
+const WebsiteField = ({ field, value, onChange, onUpload }) => {
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [uploadWarning, setUploadWarning] = useState('');
+  const imageUrl = value || '';
+
+  const updateImage = (nextValue) => {
+    setUploadWarning('');
+    onChange(nextValue);
+  };
+
+  const uploadImage = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('Images must be 10 MB or smaller.');
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError('');
+    setUploadWarning('');
+    try {
+      const uploaded = await onUpload(file);
+      updateImage(uploaded.url);
+      setUploadWarning(uploaded.warning || '');
+    } catch (error) {
+      console.error('Unable to upload church website image:', error);
+      setUploadError(getErrorMessage(error));
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  if (field.type === 'image') {
+    return (
+      <div className="website-editor-field website-editor-image-field">
+        <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
+        <div className="website-editor-image-control">
+          {imageUrl ? (
+            <img className="website-editor-image-preview" src={imageUrl} alt={`${field.label} preview`} />
+          ) : (
+            <div className="website-editor-image-placeholder">
+              <MdPhotoLibrary aria-hidden="true" />
+              <span>No image selected</span>
+            </div>
+          )}
+          <div className="website-editor-image-actions">
+            <label className="website-editor-upload-button">
+              {isUploading ? 'Uploading…' : 'Upload image'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={isUploading}
+                onChange={uploadImage}
+              />
+            </label>
+            {imageUrl && (
+              <button type="button" className="website-editor-remove" onClick={() => updateImage('')}>
+                Remove image
+              </button>
+            )}
+          </div>
+          <input
+            type="url"
+            aria-label={`${field.label} URL`}
+            value={imageUrl}
+            onChange={(event) => updateImage(event.target.value)}
+            placeholder="Or paste a public image URL"
+          />
+        </div>
+        {field.hint && <small>{field.hint}</small>}
+        {uploadError && <small className="website-editor-upload-error" role="alert">{uploadError}</small>}
+        {uploadWarning && <small className="website-editor-upload-warning" role="status">{uploadWarning}</small>}
+      </div>
+    );
+  }
+
+  return (
+    <label className={`website-editor-field ${field.type === 'color' ? 'color-field' : ''}`}>
+      <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
+      {field.type === 'textarea' ? (
+        <textarea
+          rows={field.rows || 3}
+          value={value ?? ''}
+          required={field.required}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          type={field.type || 'text'}
+          value={value ?? ''}
+          required={field.required}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      {field.hint && <small>{field.hint}</small>}
+    </label>
+  );
+};
 
 const ChurchWebsiteAdmin = () => {
   const [draft, setDraft] = useState(null);
@@ -199,6 +299,8 @@ const ChurchWebsiteAdmin = () => {
     }));
     setStatusMessage('');
   };
+
+  const uploadImage = (file) => churchSiteApi.uploadImage(file);
 
   const saveDraft = async () => {
     setIsSaving(true);
@@ -343,13 +445,14 @@ const ChurchWebsiteAdmin = () => {
               )}
               {draft[repeatable.fieldName].map((item, index) => (
                 <fieldset className="website-editor-item" key={`${activeSection}-${index}`}>
-                  <legend>{repeatable.title.slice(0, -1)} {index + 1}</legend>
+                  <legend>{repeatable.itemLabel} {index + 1}</legend>
                   {repeatable.fields.map((field) => (
                     <WebsiteField
                       key={field.name}
                       field={field}
                       value={item[field.name]}
                       onChange={(value) => updateItem(repeatable.fieldName, index, field.name, value)}
+                      onUpload={uploadImage}
                     />
                   ))}
                   <button type="button" className="website-editor-remove" onClick={() => removeItem(repeatable.fieldName, index)}>
@@ -366,6 +469,7 @@ const ChurchWebsiteAdmin = () => {
                   field={field}
                   value={draft[field.name]}
                   onChange={(value) => updateField(field.name, value)}
+                  onUpload={uploadImage}
                 />
               ))}
             </div>

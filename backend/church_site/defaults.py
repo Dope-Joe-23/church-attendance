@@ -9,6 +9,7 @@ DEFAULT_SITE_CONTENT = {
     'hero_title': 'A community rooted in faith and growing together.',
     'hero_body': 'Join us for worship, fellowship, and service as we care for our community and grow together.',
     'hero_image_url': '',
+    'history_image_url': '',
     'history': (
         'Wesleyan International Society, Sunyani is a community of faith serving '
         'the Bono Region through worship, fellowship, and outreach.'
@@ -16,6 +17,7 @@ DEFAULT_SITE_CONTENT = {
     'statement_of_faith': '',
     'announcements': [],
     'programs': [],
+    'gallery_items': [],
     'shop_url': '',
     'shop_intro': '',
     'shop_items': [],

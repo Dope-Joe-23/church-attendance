@@ -287,6 +287,9 @@ server {
    DB_PORT=<your-postgres-addon-port>
    CORS_ALLOWED_ORIGINS=https://<your-front-end>.vercel.app
    FRONTEND_URL=https://<your-front-end>.vercel.app   # REQUIRED — used to build the self check-in QR links members scan; if unset it defaults to http://localhost:5173 and printed QRs will point at localhost!
+   CLOUDINARY_CLOUD_NAME=<your-cloudinary-cloud-name>
+   CLOUDINARY_API_KEY=<your-cloudinary-api-key>
+   CLOUDINARY_API_SECRET=<your-cloudinary-api-secret>
    CELERY_BROKER_URL=redis://<render-redis-host>:6379/0   # only required if using the Celery scheduler
    TWILIO_ACCOUNT_SID=<your-twilio-account-sid>          # for existing QR-code WhatsApp sending
    TWILIO_AUTH_TOKEN=<your-twilio-auth-token>             # keep this secret
@@ -295,6 +298,8 @@ server {
    Render also offers Postgres and Redis as managed add-ons—provision them as needed and wire the connection strings into the environment variables.
 
    **Database setting precedence:** Django uses `DATABASE_URL` whenever it is set; the individual `DB_*` settings above are used only when `DATABASE_URL` is empty or unset. If switching from Supabase to Render Postgres, remove the old `DATABASE_URL` from the Render service or replace it with the current database's connection URL. For Supabase's transaction pooler (`*.pooler.supabase.com:6543`), use the exact pooler URL and username Supabase provides (typically `postgres.<project-ref>`). An `ENOTFOUND tenant/user ... not found` error means the pooler cannot match that tenant/user; verify the project reference and credentials in the provider dashboard rather than changing Django migrations.
+
+   The website editor can upload photos for the logo, hero, events, announcements, story, and gallery. Configure the Cloudinary variables above for production so uploads use persistent public storage; uploads are disabled in production when only local filesystem storage is configured.
 
    **Automatic absence marking needs a scheduler; Gunicorn alone does not run it.** The simplest Render setup is a Cron Job:
    - Create a Cron Job using this repository, with build command `pip install -r backend/requirements.txt`.

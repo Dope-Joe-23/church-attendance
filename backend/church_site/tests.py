@@ -1,5 +1,13 @@
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from PIL import Image
+from cloudinary.exceptions import Error as CloudinaryError
 from rest_framework.test import APIClient
 
 from .defaults import default_site_content
@@ -22,12 +30,44 @@ class ChurchSiteContentApiTests(TestCase):
             client.force_authenticate(user=user)
         return client
 
+    @staticmethod
+    def png_upload():
+        image_bytes = BytesIO()
+        Image.new('RGB', (4, 4), color='purple').save(image_bytes, format='PNG')
+        return SimpleUploadedFile(
+            'hero.png',
+            image_bytes.getvalue(),
+            content_type='image/png',
+        )
+
     def test_public_page_reads_only_published_content(self):
         client = self.client_for()
         response = client.get('/api/site/public/')
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['content'], default_site_content())
+
+    def test_existing_saved_content_gets_defaults_for_new_sections(self):
+        old_content = default_site_content()
+        old_content.pop('gallery_items')
+        old_content.pop('history_image_url')
+        old_content['programs'] = [{
+            'title': 'Sunday service',
+            'date': '',
+            'time': '',
+            'location': '',
+            'description': '',
+        }]
+        ChurchSiteContent.objects.create(
+            draft_content=old_content,
+            published_content=old_content,
+        )
+
+        response = self.client_for(self.admin).get('/api/site/editor/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['draft']['gallery_items'], [])
+        self.assertEqual(response.data['draft']['programs'][0]['image_url'], '')
 
     def test_admin_can_save_draft_without_changing_published_content(self):
         client = self.client_for(self.admin)
@@ -100,6 +140,108 @@ class ChurchSiteContentApiTests(TestCase):
 
         for response in responses:
             self.assertEqual(response.status_code, 401)
+
+    def test_admin_can_upload_a_website_image(self):
+        with TemporaryDirectory() as media_root:
+            with override_settings(
+                DEBUG=True,
+                DEFAULT_FILE_STORAGE='django.core.files.storage.FileSystemStorage',
+                MEDIA_ROOT=media_root,
+                STORAGES={
+                    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                    'staticfiles': {
+                        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+                    },
+                },
+            ):
+                response = self.client_for(self.admin).post(
+                    '/api/site/editor/upload-image/',
+                    {'image': self.png_upload()},
+                    format='multipart',
+                )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('/media/church_site/', response.data['url'])
+
+    def test_cloudinary_failure_falls_back_to_local_media_in_debug(self):
+        with TemporaryDirectory() as media_root:
+            with override_settings(
+                DEBUG=True,
+                MEDIA_ROOT=media_root,
+                MEDIA_URL='/media/',
+                STORAGES={
+                    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                    'staticfiles': {
+                        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+                    },
+                },
+            ):
+                with patch(
+                    'church_site.views.default_storage.save',
+                    side_effect=CloudinaryError('cloud_name is disabled'),
+                ):
+                    response = self.client_for(self.admin).post(
+                        '/api/site/editor/upload-image/',
+                        {'image': self.png_upload()},
+                        format='multipart',
+                    )
+
+                self.assertEqual(response.status_code, 201)
+                self.assertIn('stored locally for development only', response.data['warning'])
+                self.assertEqual(len(list(Path(media_root).rglob('*.png'))), 1)
+
+    def test_cloudinary_failure_returns_actionable_error_in_production(self):
+        with override_settings(
+            DEBUG=False,
+            DEFAULT_FILE_STORAGE='cloudinary_storage.storage.MediaCloudinaryStorage',
+        ):
+            with patch(
+                'church_site.views.default_storage.save',
+                side_effect=CloudinaryError('cloud_name is disabled'),
+            ):
+                response = self.client_for(self.admin).post(
+                    '/api/site/editor/upload-image/',
+                    {'image': self.png_upload()},
+                    format='multipart',
+                )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('Check that the account is active', response.data['detail'])
+
+    def test_non_image_upload_is_rejected(self):
+        response = self.client_for(self.admin).post(
+            '/api/site/editor/upload-image/',
+            {'image': SimpleUploadedFile('notes.txt', b'not an image', content_type='text/plain')},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('image', response.data)
+
+    def test_website_images_can_be_attached_to_events_and_gallery_items(self):
+        draft = default_site_content()
+        draft['programs'] = [{
+            'title': 'Community day',
+            'date': '',
+            'time': '',
+            'location': '',
+            'description': '',
+            'image_url': 'https://example.com/event.jpg',
+        }]
+        draft['gallery_items'] = [{
+            'image_url': 'https://example.com/gallery.jpg',
+            'caption': 'Our church family',
+        }]
+
+        response = self.client_for(self.admin).put(
+            '/api/site/editor/',
+            draft,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['draft']['programs'][0]['image_url'], 'https://example.com/event.jpg')
+        self.assertEqual(response.data['draft']['gallery_items'][0]['caption'], 'Our church family')
 
     def test_invalid_theme_color_is_rejected(self):
         draft = default_site_content()

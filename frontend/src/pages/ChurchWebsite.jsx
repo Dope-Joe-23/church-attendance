@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   MdAccessTime,
   MdArrowOutward,
@@ -16,17 +16,43 @@ import '../styles/church-website.css';
 
 const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const siteRef = useRef(null);
   const logo = content.logo_url || wisLogo;
   const hasShop = content.shop_url || content.shop_items.length > 0;
+  const galleryItems = content.gallery_items || [];
   const navItems = [
     { href: '#programs', label: 'Gather with us', show: true },
     { href: '#story', label: 'Our church', show: true },
+    { href: '#gallery', label: 'Gallery', show: galleryItems.length > 0 },
     { href: '#announcements', label: 'News', show: content.announcements.length > 0 },
     { href: '#shop', label: 'Shop', show: Boolean(hasShop) },
   ].filter((item) => item.show);
 
+  useEffect(() => {
+    const root = siteRef.current;
+    if (!root || !('IntersectionObserver' in window)) return undefined;
+
+    const targets = root.querySelectorAll('[data-reveal]');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+
+    root.classList.add('reveal-ready');
+    targets.forEach((target) => observer.observe(target));
+    return () => {
+      observer.disconnect();
+      root.classList.remove('reveal-ready');
+    };
+  }, [content.programs.length, content.announcements.length, galleryItems.length]);
+
   return (
     <div
+      ref={siteRef}
       className="church-site"
       style={{
         '--site-primary': content.primary_color,
@@ -102,7 +128,17 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
           {content.programs.length ? (
             <div className="church-site-program-grid">
               {content.programs.map((program, index) => (
-                <article className="church-site-program-card" key={`${program.title}-${index}`}>
+                <article
+                  className="church-site-program-card"
+                  key={`${program.title}-${index}`}
+                  data-reveal
+                  style={{ '--reveal-delay': `${index * 90}ms` }}
+                >
+                  {program.image_url && (
+                    <div className="church-site-program-image">
+                      <img src={program.image_url} alt={`${program.title} event`} loading="lazy" />
+                    </div>
+                  )}
                   <div className="church-site-program-date">
                     <MdCalendarMonth aria-hidden="true" />
                     <span>{program.date || 'Upcoming'}</span>
@@ -133,6 +169,14 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
             <div className="church-site-announcement-list">
               {content.announcements.map((announcement, index) => (
                 <article className="church-site-announcement" key={`${announcement.title}-${index}`}>
+                  {announcement.image_url && (
+                    <img
+                      className="church-site-announcement-image"
+                      src={announcement.image_url}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
                   <span className="church-site-announcement-mark" aria-hidden="true">✦</span>
                   <div>
                     {announcement.date && <p className="church-site-overline">{announcement.date}</p>}
@@ -146,13 +190,16 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
         )}
 
         <section className="church-site-story church-site-section" id="story">
-          <div className="church-site-story-copy">
+          <div className="church-site-story-copy" data-reveal>
             <p className="church-site-overline">A people growing together</p>
             <h2>Rooted in faith.<br /><span>Open to all.</span></h2>
             <p>{content.history}</p>
             <a className="church-site-inline-link" href="#contact">Come and meet us <MdArrowOutward aria-hidden="true" /></a>
           </div>
-          <div className="church-site-story-art">
+          <div className={`church-site-story-art ${content.history_image_url ? 'has-image' : ''}`} data-reveal>
+            {content.history_image_url && (
+              <img src={content.history_image_url} alt="" loading="lazy" />
+            )}
             <div className="church-site-story-orbit" aria-hidden="true" />
             <div className="church-site-story-card">
               <span className="church-site-story-symbol" aria-hidden="true">✳</span>
@@ -161,6 +208,31 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
             </div>
           </div>
         </section>
+
+        {galleryItems.length > 0 && (
+          <section className="church-site-gallery church-site-section" id="gallery">
+            <div className="church-site-section-heading" data-reveal>
+              <div>
+                <p className="church-site-overline">Life in our community</p>
+                <h2>Moments we share</h2>
+              </div>
+              <p>A glimpse of worship, service, and friendship at our church.</p>
+            </div>
+            <div className="church-site-gallery-grid">
+              {galleryItems.map((item, index) => (
+                <figure
+                  className="church-site-gallery-item"
+                  key={`${item.image_url}-${index}`}
+                  data-reveal
+                  style={{ '--reveal-delay': `${index * 70}ms` }}
+                >
+                  <img src={item.image_url} alt={item.caption || 'Church community'} loading="lazy" />
+                  {item.caption && <figcaption>{item.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
 
         {content.statement_of_faith && (
           <section className="church-site-beliefs church-site-section" id="beliefs">
