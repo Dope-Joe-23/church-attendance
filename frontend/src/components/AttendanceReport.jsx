@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { attendanceApi } from '../services/api';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
+import LoadingSpinner from './LoadingSpinner';
 import '../styles/components.css';
 
 // Mapping for class display names
@@ -178,11 +180,7 @@ const AttendanceReport = ({ service }) => {
   }
 
   if (loading) {
-    return (
-      <div className="report-container">
-        <p>Loading...</p>
-      </div>
-    );
+    return <LoadingSpinner message="Loading attendance report..." compact />;
   }
 
   if (error) {
@@ -267,7 +265,9 @@ const AttendanceReport = ({ service }) => {
               className="btn btn-primary"
               title="Download attendance report as CSV"
             >
-              {exportingCsv ? 'Exporting...' : '📥 Export CSV'}
+              {exportingCsv ? (
+                <> <InlineLoadingSpinner /> Exporting...</>
+              ) : '📥 Export CSV'}
             </button>
             <button
               onClick={handleMarkAbsent}
@@ -275,7 +275,9 @@ const AttendanceReport = ({ service }) => {
               className="btn btn-warning"
               title="Mark all unmarked members as absent"
             >
-              {markingAbsent ? 'Marking...' : '✅ Mark Remaining as Absent'}
+              {markingAbsent ? (
+                <> <InlineLoadingSpinner /> Marking...</>
+              ) : '✅ Mark Remaining as Absent'}
             </button>
             <button
               onClick={handleUnmarkAttendance}
@@ -283,7 +285,9 @@ const AttendanceReport = ({ service }) => {
               className="btn btn-secondary"
               title="Remove all attendance records and start over"
             >
-              {unmarking ? 'Unmarking...' : '↩️ Unmark Attendance'}
+              {unmarking ? (
+                <> <InlineLoadingSpinner /> Unmarking...</>
+              ) : '↩️ Unmark Attendance'}
             </button>
           </div>
 

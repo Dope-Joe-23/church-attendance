@@ -11,6 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import wisLogo from '../assets/wis_logo.jpg';
 import { churchSiteApi } from '../services/churchSiteApi';
+import LoadingSpinner from '../components/LoadingSpinner';
 import '../styles/church-website.css';
 
 const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
@@ -271,7 +272,7 @@ const ChurchWebsite = () => {
   };
 
   if (isLoading) {
-    return <div className="church-site-state">Loading church website…</div>;
+    return <LoadingSpinner message="Loading church website..." />;
   }
   if (error || !content) {
     return (

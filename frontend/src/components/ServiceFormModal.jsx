@@ -1,5 +1,5 @@
 import React from 'react';
-import { AiOutlineLoading3Quarters } from 'react-icons/ai';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import '../styles/components.css';
 
 const ServiceFormModal = ({
@@ -165,7 +165,7 @@ const ServiceFormModal = ({
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
-              {isSubmitting && <AiOutlineLoading3Quarters className="button-spinner" aria-hidden="true" />}
+              {isSubmitting && <InlineLoadingSpinner />}
               {isSubmitting ? `${isEditing ? 'Updating' : 'Creating'} Service...` : `${isEditing ? 'Update' : 'Create'} Service`}
             </button>
           </div>

@@ -3,17 +3,64 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Member, MemberAlert, ContactLog, MemberAbsenteeismAlert, MemberAbsenteeismMetric, InvitationCode
+from .models import (
+    CareMessageConfiguration,
+    ContactLog,
+    InvitationCode,
+    Member,
+    MemberAbsenteeismAlert,
+    MemberAbsenteeismMetric,
+    MemberAlert,
+)
 from .serializers import (
     MemberSerializer, MemberListSerializer, MemberDetailSerializer, MemberAlertSerializer, 
     ContactLogSerializer, MemberAbsenteeismAlertSerializer, MemberAbsenteeismMetricSerializer,
-    InvitationCodeSerializer
+    CareMessageConfigurationSerializer, InvitationCodeSerializer
 )
 from .email_service import send_qr_code_email
 from django.utils import timezone
 import logging
+import re
+from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
+
+CHRONIC_ABSENCE_THRESHOLD = 10
+
+
+def _latest_completed_session_ids(threshold=CHRONIC_ABSENCE_THRESHOLD):
+    from django.db.models import Q
+    from services.models import Service
+
+    now = timezone.localtime()
+    return list(
+        Service.objects.filter(date__isnull=False)
+        .filter(
+            Q(date__lt=now.date())
+            | Q(date=now.date(), end_time__lte=now.time())
+        )
+        .order_by('-date', '-end_time', '-id')
+        .values_list('id', flat=True)[:threshold]
+    )
+
+
+def _format_whatsapp_link_number(phone_number):
+    raw_number = phone_number.strip()
+    digits = re.sub(r'\D', '', raw_number)
+    if raw_number.startswith('+'):
+        international_number = digits
+    elif raw_number.startswith('00'):
+        international_number = digits[2:]
+    elif digits.startswith('233'):
+        international_number = digits
+    elif digits.startswith('0'):
+        international_number = f'233{digits[1:]}'
+    else:
+        international_number = f'233{digits}'
+
+    if not 8 <= len(international_number) <= 15:
+        raise ValueError('Member phone number is not a valid international number.')
+    return international_number
 
 
 class InvitationCodeViewSet(viewsets.ModelViewSet):
@@ -361,7 +408,10 @@ class MemberViewSet(viewsets.ModelViewSet):
             if not service.is_enabled():
                 return Response({
                     'success': False,
-                    'message': 'WhatsApp service not configured. Set TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN in environment.'
+                    'message': (
+                        'WhatsApp service not configured. Set TWILIO_ACCOUNT_SID, '
+                        'TWILIO_AUTH_TOKEN, and TWILIO_WHATSAPP_FROM in the environment.'
+                    )
                 }, status=status.HTTP_400_BAD_REQUEST)
             
             # Get phone number from request or member
@@ -448,60 +498,28 @@ class MemberViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def with_ten_absences(self, request):
         """
-        Get all members with unresolved absenteeism alerts (ratio-based).
-        
-        This endpoint returns members with active alerts based on absenteeism ratio:
-        - early_warning: 25-39% absent
-        - at_risk: 40-59% absent
-        - critical: 60%+ absent
-        
-        Usage: GET /members/with_ten_absences/
-        
-        Response:
-        {
-            "count": 5,
-            "members": [
-                {
-                    "id": 1,
-                    "member_id": "WIS-2026-0001",
-                    "full_name": "John Doe",
-                    "alert_level": "critical",
-                    "absenteeism_ratio": 0.75,
-                    "absent_count": 6,
-                    "total_services": 8,
-                    "email": "john@example.com",
-                    "phone": "123-456-7890",
-                    "last_attendance_date": "2026-01-15"
-                },
-                ...
-            ]
-        }
+        Return members with an explicit absence record for each of the 10 most
+        recent completed sessions. Fewer than 10 completed sessions yields an empty list.
         """
-        """
-        Compute members with 10 consecutive absences based on the last 10 dated sessions.
-
-        Behavior:
-        - Consider only Service instances with a concrete `date` (sessions).
-        - If there are fewer than 10 sessions, return count 0 and empty list.
-        - Otherwise, return members who have an `absent` Attendance for each of the
-          last 10 sessions (i.e., absent across those 10 consecutive sessions).
-        """
+        threshold = CHRONIC_ABSENCE_THRESHOLD
         try:
             from attendance.models import Attendance
-            from services.models import Service
             from django.db.models import Count
+            last_sessions = _latest_completed_session_ids(threshold)
 
-            # Get the last 10 dated sessions
-            last_sessions = list(Service.objects.filter(date__isnull=False).order_by('-date').values_list('id', flat=True)[:10])
-
-            if len(last_sessions) < 10:
-                return Response({'count': 0, 'members': []}, status=status.HTTP_200_OK)
+            if len(last_sessions) < threshold:
+                return Response(
+                    {'count': 0, 'members': [], 'threshold': threshold},
+                    status=status.HTTP_200_OK,
+                )
 
             # Count distinct absent services per member among these sessions
             member_absent_counts = Attendance.objects.filter(
                 service_id__in=last_sessions,
                 status='absent'
-            ).values('member_id').annotate(absent_services=Count('service_id', distinct=True)).filter(absent_services=10)
+            ).values('member_id').annotate(
+                absent_services=Count('service_id', distinct=True)
+            ).filter(absent_services=threshold)
 
             member_ids = [m['member_id'] for m in member_absent_counts]
 
@@ -517,11 +535,102 @@ class MemberViewSet(viewsets.ModelViewSet):
                 for m in members_qs
             ]
 
-            return Response({'count': len(member_ids), 'members': members_list}, status=status.HTTP_200_OK)
+            return Response(
+                {
+                    'count': len(member_ids),
+                    'members': members_list,
+                    'threshold': threshold,
+                },
+                status=status.HTTP_200_OK,
+            )
 
         except Exception as e:
             logger.error(f"Error in with_ten_absences: {str(e)}", exc_info=True)
-            return Response({'count': 0, 'members': [], 'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {
+                    'count': 0,
+                    'members': [],
+                    'threshold': threshold,
+                    'error': str(e),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    @action(detail=False, methods=['get', 'put'], url_path='care_message_config')
+    def care_message_config(self, request):
+        configuration = CareMessageConfiguration.get_active()
+        if request.method == 'GET':
+            return Response(CareMessageConfigurationSerializer(configuration).data)
+
+        serializer = CareMessageConfigurationSerializer(
+            configuration,
+            data=request.data,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='prepare_care_whatsapp')
+    def prepare_care_whatsapp(self, request, pk=None):
+        member = self.get_object()
+        if not member.phone:
+            return Response(
+                {'error': 'This member does not have a phone number.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            recipient_number = _format_whatsapp_link_number(member.phone)
+        except ValueError as error:
+            return Response(
+                {'error': str(error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from attendance.models import Attendance
+
+        threshold = CHRONIC_ABSENCE_THRESHOLD
+        session_ids = _latest_completed_session_ids(threshold)
+        if len(session_ids) < threshold:
+            return Response(
+                {'error': 'There are not enough completed sessions to verify chronic absence.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        absent_sessions = Attendance.objects.filter(
+            member=member,
+            service_id__in=session_ids,
+            status='absent',
+        ).values('service_id').distinct().count()
+        if absent_sessions != threshold:
+            return Response(
+                {'error': 'This member is no longer on the chronic absentee list.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        configuration = CareMessageConfiguration.get_active()
+        from django.conf import settings
+
+        name_parts = member.full_name.split()
+        message = configuration.message_template.format_map({
+            'first_name': name_parts[0] if name_parts else member.full_name,
+            'full_name': member.full_name,
+            'member_id': member.member_id,
+            'church_name': getattr(settings, 'CHURCH_NAME', 'Our Church'),
+            'absence_count': str(absent_sessions),
+            'threshold': str(threshold),
+        })
+
+        encoded_message = quote(message, safe='')
+        return Response({
+            'whatsapp_url': (
+                f'https://wa.me/{recipient_number}?text={encoded_message}'
+            ),
+            'whatsapp_web_url': (
+                'https://web.whatsapp.com/send'
+                f'?phone={recipient_number}&text={encoded_message}'
+            ),
+        })
 
 
 class MemberAlertViewSet(viewsets.ModelViewSet):

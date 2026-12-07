@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import apiClient from '../services/apiClient';
 import MemberDetailsModal from './MemberDetailsModal';
+import LoadingSpinner from './LoadingSpinner';
 import '../styles/components.css';
 
 const AbsenceAlertModal = ({ isOpen, onClose, membersData = [] }) => {
@@ -96,10 +97,7 @@ const AbsenceAlertModal = ({ isOpen, onClose, membersData = [] }) => {
           {/* Content */}
           <div className="modal-body absence-alert-body">
             {loading ? (
-              <div className="loading-state">
-                <span className="spinner"></span>
-                <p>Loading members...</p>
-              </div>
+              <LoadingSpinner message="Loading members..." compact />
             ) : displayMembers.length === 0 ? (
               <div className="empty-state">
                 <p className="empty-message">

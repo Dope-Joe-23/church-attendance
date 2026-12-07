@@ -11,8 +11,8 @@ import {
   MdLogout,
   MdMenu,
   MdClose,
+  MdAdminPanelSettings,
   MdPublic,
-  MdQrCode2,
 } from 'react-icons/md';
 import wisLogo from '../assets/wis_logo.jpg';
 import '../styles/sidebar.css';
@@ -71,33 +71,50 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
     navigate('/login');
   };
 
-  // Fetch unresolved alerts
   React.useEffect(() => {
-    if (isAuthenticated) {
-      fetchUnresolvedAlerts();
-    }
-  }, [isAuthenticated]);
+    if (!isAuthenticated) return undefined;
 
-  const fetchUnresolvedAlerts = async () => {
-    try {
-      const response = await apiClient.get('/members/alerts/unresolved/');
-      setAlertCount(response.data.length);
-    } catch (error) {
-      console.error('Error fetching alerts:', error);
-    }
-  };
+    let active = true;
+    const fetchChronicAbsenteeCount = async () => {
+      try {
+        const response = await apiClient.get('/members/with_ten_absences/');
+        if (active) setAlertCount(response.data.count || 0);
+      } catch (error) {
+        if (active) console.error('Error fetching chronic absentee count:', error);
+      }
+    };
 
-  const navItems = [
-    { path: '/dashboard', icon: MdDashboard, label: 'Dashboard', authenticated: true },
-    { path: '/website', icon: MdPublic, label: 'Church Website', authenticated: true },
-    { path: '/management', icon: MdBusiness, label: 'Church Management', authenticated: true },
-    { path: '/invitations', icon: MdQrCode2, label: 'Invitations', authenticated: true },
+    fetchChronicAbsenteeCount();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, location.pathname]);
+
+  const navSections = [
     {
-      path: '/care',
-      icon: MdFavoriteBorder,
-      label: 'Care',
-      authenticated: true,
-      badge: alertCount > 0 ? (alertCount > 99 ? '99+' : alertCount) : null,
+      label: 'Overview',
+      items: [
+        { path: '/dashboard', icon: MdDashboard, label: 'Dashboard' },
+      ],
+    },
+    {
+      label: 'Operations',
+      items: [
+        { path: '/management', icon: MdBusiness, label: 'Church Management' },
+        {
+          path: '/care',
+          icon: MdFavoriteBorder,
+          label: 'Care',
+          badge: alertCount > 99 ? '99+' : alertCount || null,
+        },
+      ],
+    },
+    {
+      label: 'Administration',
+      items: [
+        { path: '/website', icon: MdPublic, label: 'Church Website' },
+        { path: '/invitations', icon: MdAdminPanelSettings, label: 'Admin Office' },
+      ],
     },
   ];
 
@@ -158,31 +175,33 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
         {/* Navigation Menu */}
         {isAuthenticated && (
           <nav className="sidebar-nav" aria-label="Main menu">
-            <p className="sidebar-section-label">Workspace</p>
-            <ul className="nav-list">
-              {navItems
-                .filter((item) => item.authenticated)
-                .map((item) => {
-                  const IconComponent = item.icon;
-                  return (
-                    <li key={item.path} className="nav-item">
-                      <button
-                        type="button"
-                        onClick={() => handleNavigation(item.path)}
-                        className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
-                        title={item.label}
-                        aria-current={isActive(item.path) ? 'page' : undefined}
-                      >
-                        <span className="nav-icon">
-                          <IconComponent size={20} />
-                        </span>
-                        <span className="nav-label">{item.label}</span>
-                        {item.badge && <span className="nav-badge">{item.badge}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
+            {navSections.map((section) => (
+              <div className="sidebar-nav-section" key={section.label}>
+                <p className="sidebar-section-label">{section.label}</p>
+                <ul className="nav-list">
+                  {section.items.map((item) => {
+                    const IconComponent = item.icon;
+                    return (
+                      <li key={item.path} className="nav-item">
+                        <button
+                          type="button"
+                          onClick={() => handleNavigation(item.path)}
+                          className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
+                          title={item.label}
+                          aria-current={isActive(item.path) ? 'page' : undefined}
+                        >
+                          <span className="nav-icon">
+                            <IconComponent size={20} />
+                          </span>
+                          <span className="nav-label">{item.label}</span>
+                          {item.badge && <span className="nav-badge">{item.badge}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
           </nav>
         )}
 

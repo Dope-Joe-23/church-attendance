@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
-import { AiOutlineLoading3Quarters } from 'react-icons/ai';
+import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import wisLogo from '../assets/wis_logo.jpg';
 import '../styles/pages.css';
 
@@ -244,7 +244,7 @@ const Login = ({ onLoginSuccess }) => {
             aria-busy={isLoading}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
           >
-            {isLoading && <AiOutlineLoading3Quarters className="spinner-icon-btn" size={18} aria-hidden="true" />}
+            {isLoading && <InlineLoadingSpinner />}
             {isLoading ? (isLogin ? 'Logging in...' : 'Registering...') : (isLogin ? 'Login' : 'Register')}
           </button>
         </form>

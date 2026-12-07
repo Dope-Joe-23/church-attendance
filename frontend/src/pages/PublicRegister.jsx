@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import apiClient from '../services/apiClient';
 import wisLogo from '../assets/wis_logo.jpg';
+import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import '../styles/components.css';
 
 const DEPARTMENT_CHOICES = [
@@ -507,7 +508,9 @@ const PublicRegister = () => {
               className="btn btn-primary register-submit-btn"
               disabled={submitting}
             >
-              {submitting ? 'Registering...' : 'Register as Member'}
+              {submitting ? (
+                <> <InlineLoadingSpinner /> Registering...</>
+              ) : 'Register as Member'}
             </button>
           </form>
         </div>

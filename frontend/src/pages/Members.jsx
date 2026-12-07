@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { memberApi } from '../services/api';
 import apiClient from '../services/apiClient';
 import { useMemberStore } from '../context/store';
+import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import { MembersTable, MemberFormModal, LoadingSpinner, AbsenceAlertBadge, AbsenceAlertModal, PageHeading } from '../components';
 import { exportMembersToExcel } from '../utils/excelExport';
 import { LIST_BATCH_SIZE, sortByMostRecent } from '../utils/listPagination';
@@ -398,7 +399,9 @@ const Members = () => {
           disabled={isExporting || filteredMembers.length === 0}
           title={filteredMembers.length === 0 ? "No members to export" : "Export filtered members to Excel"}
         >
-          {isExporting ? 'Exporting…' : <><MdDownload size={18} aria-hidden="true" /> Export to Excel</>}
+          {isExporting ? (
+            <> <InlineLoadingSpinner /> Exporting…</>
+          ) : <><MdDownload size={18} aria-hidden="true" /> Export to Excel</>}
         </button>
       </div>
 

@@ -62,6 +62,31 @@ class InvitationCode(models.Model):
         self.save()
 
 
+class CareMessageConfiguration(models.Model):
+    """Church-wide WhatsApp message template for chronic-absence follow-up."""
+
+    DEFAULT_TEMPLATE = (
+        "Hello {first_name}, we have missed seeing you at church recently. "
+        "We hope you are doing well. Please let us know if there is any way "
+        "we can support or pray for you. We care about you. - {church_name}"
+    )
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    message_template = models.TextField(
+        max_length=1500,
+        default=DEFAULT_TEMPLATE,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def get_active(cls):
+        configuration, _ = cls.objects.get_or_create(
+            id=1,
+            defaults={'message_template': cls.DEFAULT_TEMPLATE},
+        )
+        return configuration
+
+
 class Member(models.Model):
     """Model to store church member information"""
     
@@ -265,6 +290,7 @@ class ContactLog(models.Model):
     CONTACT_METHOD_CHOICES = [
         ('email', 'Email'),
         ('sms', 'SMS Text'),
+        ('whatsapp', 'WhatsApp'),
         ('phone', 'Phone Call'),
         ('visit', 'In-Person Visit'),
         ('small_group', 'Small Group Leader Check-in'),

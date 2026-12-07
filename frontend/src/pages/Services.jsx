@@ -177,13 +177,17 @@ const Services = () => {
       
       // Get the newly created instance from the response
       if (response && response.instance) {
-        // Add the new instance directly to the state
-        setSessionsList((prevSessions) => sortByMostRecent([...prevSessions, response.instance], 'date'));
+        setSessionsList((prevSessions) => {
+          const sessionsById = new Map(prevSessions.map((session) => [session.id, session]));
+          sessionsById.set(response.instance.id, response.instance);
+          return sortByMostRecent(Array.from(sessionsById.values()), 'date');
+        });
       }
     } catch (error) {
       console.error('Error adding service date:', error);
       const errorMsg = error.response?.data?.error || error.message || 'Failed to add date';
       setAddDateError(errorMsg);
+      throw new Error(errorMsg);
     }
   };
 
@@ -301,7 +305,8 @@ const Services = () => {
     filteredServices.filter((service) => !service.parent_service)
   );
   const visibleServices = recentParentServices.slice(0, visibleServiceCount);
-  const recentSessions = sortByMostRecent(sessionsList, 'date');
+  const sessionsById = new Map(sessionsList.map((session) => [session.id, session]));
+  const recentSessions = sortByMostRecent(Array.from(sessionsById.values()), 'date');
   const visibleSessions = recentSessions.slice(0, visibleSessionCount);
 
   return (

@@ -41,7 +41,7 @@ class WhatsAppService:
     def is_enabled(self):
         """Check if WhatsApp service is properly configured"""
         return self.enabled
-    
+
     def send_qr_code(self, member, phone_number=None):
         """
         Send QR code to member via WhatsApp

@@ -1,63 +1,183 @@
-/* Loading Spinner Styles */
 .loading-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 60px 20px;
-  min-height: 400px;
+  width: 100%;
+  min-height: 280px;
+  padding: 2rem 1.25rem;
+}
+
+.loading-container-compact {
+  min-height: 0;
+  padding: 1rem 0;
 }
 
 .spinner-wrapper {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(99, 102, 241, 0.1) 100%);
-  padding: 40px;
-  border-radius: 12px;
-  border: 2px solid rgba(59, 130, 246, 0.2);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  gap: 1rem;
+  min-width: 190px;
+  padding: 2rem 2.5rem;
+  border: 1px solid rgb(36 16 106 / 12%);
+  border-bottom: 3px solid var(--brand-yellow, #f3c316);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff 10%, #f7f5ff 100%);
+  box-shadow: 0 14px 36px rgb(19 8 71 / 10%);
 }
 
-.spinner-icon {
-  font-size: 48px;
-  color: #3b82f6;
-  animation: spin 1s linear infinite;
+.spinner-wrapper-compact {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.church-loader {
+  position: relative;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+}
+
+.church-loader-ring {
+  position: absolute;
+  border: 3px solid transparent;
+  border-radius: 50%;
+}
+
+.church-loader-ring-outer {
+  inset: 0;
+  border-top-color: var(--brand-yellow, #f3c316);
+  border-right-color: var(--brand-red, #b51f2d);
+  animation: church-loader-spin 1.35s linear infinite;
+}
+
+.church-loader-ring-inner {
+  inset: 8px;
+  border-width: 2px;
+  border-bottom-color: var(--brand-navy, #24106a);
+  border-left-color: rgb(36 16 106 / 28%);
+  animation: church-loader-spin-reverse 1.8s linear infinite;
+}
+
+.church-loader-logo {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid rgb(243 195 22 / 70%);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 3px 12px rgb(36 16 106 / 16%);
+  animation: church-loader-pulse 1.7s ease-in-out infinite;
+}
+
+.church-loader-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .loading-message {
-  font-size: 16px;
-  color: #4b5563;
-  font-weight: 500;
-  letter-spacing: 0.3px;
   margin: 0;
+  color: var(--brand-navy, #24106a);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-align: center;
 }
 
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
+.button-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  color: currentColor;
+  transform-origin: center;
+  animation: church-button-loading 0.9s ease-in-out infinite;
+}
+
+.spinner-icon-btn {
+  animation: church-button-loading 0.9s ease-in-out infinite;
+}
+
+@keyframes church-loader-spin {
+  to {
     transform: rotate(360deg);
   }
 }
 
-/* Responsive Design */
+@keyframes church-loader-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes church-loader-pulse {
+  0%,
+  100% {
+    transform: scale(0.94);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes church-button-loading {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: rotate(0deg) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(180deg) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .church-loader-ring-outer,
+  .church-loader-ring-inner,
+  .church-loader-logo,
+  .button-spinner,
+  .spinner-icon-btn {
+    animation: none;
+  }
+}
+
 @media (max-width: 768px) {
   .loading-container {
-    padding: 40px 15px;
-    min-height: 300px;
+    min-height: 220px;
+    padding: 1.5rem 1rem;
+  }
+
+  .loading-container-compact {
+    min-height: 0;
   }
 
   .spinner-wrapper {
-    padding: 30px;
+    padding: 1.5rem 2rem;
   }
 
-  .spinner-icon {
-    font-size: 36px;
+  .spinner-wrapper-compact {
+    padding: 0.75rem;
+  }
+
+  .church-loader {
+    width: 66px;
+    height: 66px;
+  }
+
+  .church-loader-logo {
+    width: 40px;
+    height: 40px;
   }
 
   .loading-message {
-    font-size: 14px;
+    font-size: 0.88rem;
   }
 }

@@ -10,7 +10,7 @@ Lazy-Loading Pattern:
 """
 from datetime import datetime, timedelta, date
 from django.db.models import Q
-from .models import Service
+from .models import CheckinVerificationQR, Service
 from attendance.models import Attendance
 from members.models import Member
 
@@ -205,10 +205,13 @@ def create_service_instance(parent_service, instance_date, location=None, start_
     if not parent_service.is_recurring:
         raise ValueError("Service is not a recurring service")
     
-    # Check if instance already exists for this date
+    # Use the configured start time when none is supplied.
+    instance_start_time = start_time or parent_service.start_time
+
     existing = Service.objects.filter(
         parent_service=parent_service,
-        date=instance_date
+        date=instance_date,
+        start_time=instance_start_time,
     ).first()
     
     if existing:
@@ -216,8 +219,7 @@ def create_service_instance(parent_service, instance_date, location=None, start_
     
     # Use provided values or defaults from parent
     instance_location = location if location is not None else parent_service.location
-    instance_start_time = start_time if start_time is not None else parent_service.start_time
-    instance_end_time = end_time if end_time is not None else parent_service.end_time
+    instance_end_time = end_time or parent_service.end_time
     
     # Create new instance
     instance = Service.objects.create(
@@ -370,4 +372,27 @@ def build_checkin_qr(service):
     img.save(buf, format='PNG')
 
     return checkin_url, base64.b64encode(buf.getvalue()).decode('utf-8')
+
+
+def build_checkin_verification_qr():
+    """Build the global second-step check-in QR as a base64 PNG."""
+    import base64
+    from io import BytesIO
+
+    import qrcode
+
+    credential = CheckinVerificationQR.get_active()
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(credential.token)
+    qr.make(fit=True)
+
+    image = qr.make_image(fill_color='black', back_color='white')
+    buffer = BytesIO()
+    image.save(buffer, format='PNG')
+    return credential, base64.b64encode(buffer.getvalue()).decode('utf-8')
 

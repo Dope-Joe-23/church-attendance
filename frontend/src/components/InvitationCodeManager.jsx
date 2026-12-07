@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import apiClient from '../services/apiClient';
 import authService from '../services/authService';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import { LoadingSpinner } from './index';
 import '../styles/pages.css';
 
@@ -256,7 +257,9 @@ const InvitationCodeManager = () => {
                 </div>
 
                 <button type="submit" className="btn btn-primary" disabled={loading || !singleForm.expires_at}>
-                  {loading ? 'Generating...' : 'Generate Code'}
+                  {loading ? (
+                    <> <InlineLoadingSpinner /> Generating...</>
+                  ) : 'Generate Code'}
                 </button>
               </form>
             )}
@@ -318,7 +321,9 @@ const InvitationCodeManager = () => {
                 </div>
 
                 <button type="submit" className="btn btn-primary" disabled={loading || !bulkForm.expires_at}>
-                  {loading ? 'Generating...' : `Generate ${bulkForm.count} Codes`}
+                  {loading ? (
+                    <> <InlineLoadingSpinner /> Generating...</>
+                  ) : `Generate ${bulkForm.count} Codes`}
                 </button>
               </form>
             )}

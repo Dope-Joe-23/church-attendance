@@ -2,10 +2,11 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from django.db import transaction
 from datetime import date, timedelta
-from .models import Service
-from .serializers import ServiceSerializer, ServiceDetailSerializer
-from .utils import auto_mark_absent, generate_sessions_until, get_sessions_for_range, create_service_instance, build_checkin_qr
+from .models import CheckinLocation, CheckinVerificationQR, Service
+from .serializers import CheckinLocationSerializer, ServiceSerializer, ServiceDetailSerializer
+from .utils import auto_mark_absent, generate_sessions_until, get_sessions_for_range, create_service_instance, build_checkin_qr, build_checkin_verification_qr
 
 
 class ServiceViewSet(viewsets.ModelViewSet):
@@ -36,7 +37,13 @@ class ServiceViewSet(viewsets.ModelViewSet):
         Self check-in QR endpoints expose the check-in token, so they are
         restricted to authenticated admin users only.
         """
-        if self.action in ('checkin_qr', 'rotate_checkin_token'):
+        if self.action in (
+            'checkin_qr',
+            'rotate_checkin_token',
+            'checkin_verification_qr',
+            'rotate_checkin_verification_qr',
+            'checkin_location',
+        ):
             return [IsAuthenticated()]
         return super().get_permissions()
     
@@ -206,13 +213,27 @@ class ServiceViewSet(viewsets.ModelViewSet):
         
         try:
             instance_date = date.fromisoformat(instance_date_str)
-            instance = create_service_instance(
-                service, 
-                instance_date, 
-                location=location if location else None,
-                start_time=start_time,
-                end_time=end_time
-            )
+            with transaction.atomic():
+                service = Service.objects.select_for_update().get(pk=service.pk)
+                instance_start_time = start_time or service.start_time
+                existing = Service.objects.filter(
+                    parent_service=service,
+                    date=instance_date,
+                    start_time=instance_start_time,
+                ).first()
+                if existing:
+                    return Response(
+                        {'error': 'A session already exists for this service, date, and start time.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                instance = create_service_instance(
+                    service,
+                    instance_date,
+                    location=location if location else None,
+                    start_time=start_time,
+                    end_time=end_time
+                )
             
             return Response(
                 {
@@ -282,3 +303,59 @@ class ServiceViewSet(viewsets.ModelViewSet):
             'qr_code_image': f'data:image/png;base64,{qr_base64}',
             'qr_code_base64': qr_base64,
         })
+
+    @action(detail=False, methods=['get'], url_path='checkin_verification_qr')
+    def checkin_verification_qr(self, request):
+        """Return the shared second-step QR for authenticated administrators."""
+        try:
+            credential, qr_base64 = build_checkin_verification_qr()
+        except Exception as e:
+            return Response(
+                {'error': f'Failed to generate verification QR: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        return Response({
+            'qr_code_image': f'data:image/png;base64,{qr_base64}',
+            'rotation_period': credential.rotation_period,
+            'created_at': credential.created_at,
+            'expires_at': credential.expires_at,
+        })
+
+    @action(detail=False, methods=['post'], url_path='rotate_checkin_verification_qr')
+    def rotate_checkin_verification_qr(self, request):
+        """Rotate the shared QR credential and optionally update its lifetime."""
+        rotation_period = request.data.get('rotation_period')
+        if rotation_period is not None and rotation_period not in CheckinVerificationQR.ROTATION_DAYS:
+            return Response(
+                {'error': 'rotation_period must be week, month, or year.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            credential = CheckinVerificationQR.get_active()
+            credential.rotate(rotation_period=rotation_period)
+            credential, qr_base64 = build_checkin_verification_qr()
+        except Exception as e:
+            return Response(
+                {'error': f'Failed to rotate verification QR: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        return Response({
+            'message': 'Verification QR rotated. The previous QR is no longer valid.',
+            'qr_code_image': f'data:image/png;base64,{qr_base64}',
+            'rotation_period': credential.rotation_period,
+            'created_at': credential.created_at,
+            'expires_at': credential.expires_at,
+        })
+
+    @action(detail=False, methods=['get', 'put'], url_path='checkin_location')
+    def checkin_location(self, request):
+        """Read or update the church geofence used by public self check-in."""
+        location, _ = CheckinLocation.objects.get_or_create(pk=1)
+        if request.method == 'GET':
+            return Response(CheckinLocationSerializer(location).data)
+
+        serializer = CheckinLocationSerializer(location, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import apiClient from '../services/apiClient';
 import store from '../context/store';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import '../styles/components.css';
 
 const LogContactModal = ({ isOpen, member, onClose, onContactLogged }) => {
@@ -104,6 +105,7 @@ const LogContactModal = ({ isOpen, member, onClose, onContactLogged }) => {
                 >
                   <option value="email">📧 Email</option>
                   <option value="sms">💬 SMS Text</option>
+                  <option value="whatsapp">WhatsApp</option>
                   <option value="phone">☎️ Phone Call</option>
                   <option value="visit">🚪 In-Person Visit</option>
                   <option value="small_group">👥 Small Group Check-in</option>
@@ -178,7 +180,9 @@ const LogContactModal = ({ isOpen, member, onClose, onContactLogged }) => {
                 className="btn btn-success"
                 disabled={submitting}
               >
-                {submitting ? '⏳ Saving...' : '✓ Save Contact Log'}
+                {submitting ? (
+                  <> <InlineLoadingSpinner /> Saving...</>
+                ) : '✓ Save Contact Log'}
               </button>
               <button
                 type="button"

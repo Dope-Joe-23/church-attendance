@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { FaChartBar, FaClipboardCheck, FaQrcode, FaSpinner, FaTrash } from 'react-icons/fa';
+import { FaChartBar, FaClipboardCheck, FaQrcode, FaTrash } from 'react-icons/fa';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
+import LoadingSpinner from './LoadingSpinner';
 import '../styles/components.css';
 
 const SessionsModal = ({
@@ -69,8 +71,8 @@ const SessionsModal = ({
       if (onSessionAdded) {
         onSessionAdded(service.id);
       }
-    } catch {
-      setLocalError(addDateError || 'Failed to create session');
+    } catch (error) {
+      setLocalError(error.message || addDateError || 'Failed to create session');
     } finally {
       setIsSubmitting(false);
     }
@@ -129,9 +131,7 @@ const SessionsModal = ({
 
         <div className="modal-body sessions-modal-body">
           {isLoading ? (
-            <div className="sessions-loading">
-              <span>Loading sessions...</span>
-            </div>
+            <LoadingSpinner message="Loading sessions..." compact />
           ) : sessions && sessions.length > 0 ? (
             <>
               <table className="sessions-table">
@@ -184,7 +184,7 @@ const SessionsModal = ({
                             title="Delete this session and all its attendance records"
                             aria-label="Delete session"
                           >
-                            {deletingSessionId === session.id ? <FaSpinner className="button-spinner" /> : <FaTrash />}
+                            {deletingSessionId === session.id ? <InlineLoadingSpinner /> : <FaTrash />}
                           </button>
                         )}
                       </td>
@@ -272,7 +272,9 @@ const SessionsModal = ({
                     className="btn btn-sm btn-success"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? 'Creating...' : 'Create'}
+                    {isSubmitting ? (
+                      <> <InlineLoadingSpinner /> Creating...</>
+                    ) : 'Create'}
                   </button>
                   <button
                     type="button"

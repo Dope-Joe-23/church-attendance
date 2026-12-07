@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import '../styles/components.css';
 import apiClient from '../services/apiClient';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 
 const QRCodeModal = ({ isOpen, member, onClose }) => {
   const qrImageRef = useRef(null);
   const [loading, setLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState(null);
   const [message, setMessage] = useState({ type: '', text: '' });
 
   if (!isOpen || !member) return null;
@@ -193,6 +195,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
     }
 
     setLoading(true);
+    setLoadingAction('whatsapp');
     setMessage({ type: '', text: '' });
 
     try {
@@ -219,6 +222,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
       });
     } finally {
       setLoading(false);
+      setLoadingAction(null);
     }
   };
 
@@ -232,6 +236,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
     }
 
     setLoading(true);
+    setLoadingAction('email');
     setMessage({ type: '', text: '' });
 
     try {
@@ -258,6 +263,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
       });
     } finally {
       setLoading(false);
+      setLoadingAction(null);
     }
   };
 
@@ -323,7 +329,9 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
                 disabled={loading || !member.phone}
                 title={member.phone ? 'Send via WhatsApp' : 'No phone number'}
               >
-                💬 WhatsApp
+                {loadingAction === 'whatsapp' ? (
+                  <><InlineLoadingSpinner /> Sending...</>
+                ) : '💬 WhatsApp'}
               </button>
               <button
                 className="btn btn-action-email"
@@ -331,7 +339,9 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
                 disabled={loading || !member.email}
                 title={member.email ? 'Send via Email' : 'No email address'}
               >
-                📧 Email
+                {loadingAction === 'email' ? (
+                  <><InlineLoadingSpinner /> Sending...</>
+                ) : '📧 Email'}
               </button>
             </div>
           </div>

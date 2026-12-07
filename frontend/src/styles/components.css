@@ -2353,13 +2353,6 @@
   margin: 0;
 }
 
-.sessions-loading {
-  display: flex;
-  justify-content: center;
-  padding: 2rem;
-  color: #666;
-}
-
 /* Mobile sessions table adjustments */
 @media (max-width: 768px) {
   .sessions-modal {
@@ -3602,13 +3595,7 @@
   height: 1em;
   color: currentColor;
   transform-origin: center;
-  animation: buttonSpin 0.8s linear infinite;
-}
-
-@keyframes buttonSpin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: church-button-loading 0.9s ease-in-out infinite;
 }
 
 .btn-secondary {
@@ -3944,31 +3931,6 @@
   overflow-y: auto;
   padding: 1.5rem 2rem;
   background-color: white;
-}
-
-.loading-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 3rem 2rem;
-  color: #6b7280;
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid #e5e7eb;
-  border-top-color: #667eea;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .empty-state {

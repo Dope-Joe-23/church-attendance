@@ -1,6 +1,15 @@
 import re
+from string import Formatter
 from rest_framework import serializers
-from .models import Member, MemberAlert, ContactLog, MemberAbsenteeismMetric, MemberAbsenteeismAlert, InvitationCode
+from .models import (
+    CareMessageConfiguration,
+    ContactLog,
+    InvitationCode,
+    Member,
+    MemberAbsenteeismAlert,
+    MemberAbsenteeismMetric,
+    MemberAlert,
+)
 
 
 class MemberSerializer(serializers.ModelSerializer):
@@ -479,3 +488,35 @@ class InvitationCodeSerializer(serializers.ModelSerializer):
         
         # If we couldn't generate a unique code after max_attempts, raise an error
         raise serializers.ValidationError("Failed to generate a unique invitation code. Please try again.")
+
+
+class CareMessageConfigurationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CareMessageConfiguration
+        fields = ['message_template', 'updated_at']
+        read_only_fields = ['updated_at']
+
+    def validate_message_template(self, value):
+        if not value.strip():
+            raise serializers.ValidationError('The message template cannot be empty.')
+
+        allowed_fields = {
+            'first_name',
+            'full_name',
+            'member_id',
+            'church_name',
+            'absence_count',
+            'threshold',
+        }
+        try:
+            for _, field_name, format_spec, conversion in Formatter().parse(value):
+                if field_name is None:
+                    continue
+                if field_name not in allowed_fields or format_spec or conversion:
+                    raise serializers.ValidationError(
+                        f'Unsupported template field: {{{field_name}}}.'
+                    )
+        except ValueError as error:
+            raise serializers.ValidationError('The message template contains unmatched braces.') from error
+
+        return value.strip()

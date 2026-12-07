@@ -10,6 +10,8 @@ import {
 } from 'react-icons/md';
 import { ChurchSiteView } from './ChurchWebsite';
 import { churchSiteApi } from '../services/churchSiteApi';
+import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
+import LoadingSpinner from '../components/LoadingSpinner';
 import '../styles/church-website-admin.css';
 
 const editorSections = [
@@ -239,7 +241,7 @@ const ChurchWebsiteAdmin = () => {
   }
 
   if (isLoading) {
-    return <div className="website-editor-state">Loading website editor…</div>;
+    return <LoadingSpinner message="Loading website editor..." />;
   }
 
   if (!draft) {
@@ -274,7 +276,9 @@ const ChurchWebsiteAdmin = () => {
             onClick={saveDraft}
             disabled={!hasChanges || isSaving || isPublishing}
           >
-            {isSaving ? 'Saving…' : 'Save draft'}
+            {isSaving ? (
+              <> <InlineLoadingSpinner /> Saving…</>
+            ) : 'Save draft'}
           </button>
           <button
             type="button"
@@ -282,7 +286,9 @@ const ChurchWebsiteAdmin = () => {
             onClick={publishWebsite}
             disabled={isSaving || isPublishing}
           >
-            {isPublishing ? 'Publishing…' : 'Publish website'}
+            {isPublishing ? (
+              <> <InlineLoadingSpinner /> Publishing…</>
+            ) : 'Publish website'}
           </button>
         </div>
       </header>

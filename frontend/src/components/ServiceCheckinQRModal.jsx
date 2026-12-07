@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { serviceApi } from '../services/api';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
 import '../styles/checkin.css';
 
@@ -154,8 +155,8 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
           <p class="meta">${formatDate(service.date)} • ${serviceTime}${service.location ? ` • ${service.location}` : ''}</p>
           <img src="${qr.qr_code_image}" alt="Self check-in QR code" />
           <p class="instructions">
-            Point your phone camera at this code, then type your <strong>Member ID</strong> to check in.
-            No account needed.
+            Scan this service link, select your member profile, then scan the shared verification QR
+            and allow location access to check in. No account needed.
           </p>
         </body>
       </html>
@@ -206,7 +207,8 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
             <div className="checkin-qr-display">
               <img src={qr.qr_code_image} alt="Self check-in QR code" className="checkin-qr-image" />
 
-              {qr.checkin_url.includes('localhost') || qr.checkin_url.includes('127.0.0.1') ? (
+              {(qr.checkin_url.includes('localhost') || qr.checkin_url.includes('127.0.0.1')) &&
+              !import.meta.env.DEV ? (
                 <div className="checkin-alert checkin-alert-error">
                   <strong>⚠️ Wrong link!</strong> This QR points at <code>localhost</code> — it
                   won't work for members. Set the <code>FRONTEND_URL</code> environment variable on
@@ -223,7 +225,7 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
 
               <p className="checkin-qr-hint">
                 Print this QR and post it at the church entrance. Members scan it with their phone
-                camera, then type their <strong>Member ID</strong> to check in — no account required.
+                camera, select their profile, then scan the shared verification QR and allow location access — no account required.
               </p>
 
               {rotating && (
@@ -231,6 +233,7 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
               )}
             </div>
           )}
+
         </div>
 
         <div className="modal-footer">
@@ -248,7 +251,9 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
             <div className="modal-actions-section checkin-qr-rotate">
               <h4 className="modal-actions-label">Security</h4>
               <button className="btn btn-warning" onClick={handleRotate} disabled={!qr || loading || rotating}>
-                🔄 Rotate Code
+                {rotating ? (
+                  <> <InlineLoadingSpinner /> Regenerating QR...</>
+                ) : '🔄 Rotate Code'}
               </button>
             </div>
           </div>

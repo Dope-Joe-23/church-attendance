@@ -63,6 +63,21 @@ export const memberApi = {
     return response.data;
   },
 
+  getCareMessageConfiguration: async () => {
+    const response = await apiClient.get('/members/care_message_config/');
+    return response.data;
+  },
+
+  updateCareMessageConfiguration: async (configuration) => {
+    const response = await apiClient.put('/members/care_message_config/', configuration);
+    return response.data;
+  },
+
+  prepareCareWhatsAppDraft: async (id) => {
+    const response = await apiClient.post(`/members/${id}/prepare_care_whatsapp/`);
+    return response.data;
+  },
+
   downloadMembershipCard: async (id) => {
     const response = await apiClient.get(`/members/${id}/membership_card/`, {
       responseType: 'blob',
@@ -148,6 +163,28 @@ export const serviceApi = {
     const response = await apiClient.post(`/services/${id}/rotate_checkin_token/`);
     return response.data;
   },
+
+  getCheckinVerificationQR: async () => {
+    const response = await apiClient.get('/services/checkin_verification_qr/');
+    return response.data;
+  },
+
+  rotateCheckinVerificationQR: async (rotationPeriod) => {
+    const response = await apiClient.post('/services/rotate_checkin_verification_qr/', {
+      rotation_period: rotationPeriod,
+    });
+    return response.data;
+  },
+
+  getCheckinLocation: async () => {
+    const response = await apiClient.get('/services/checkin_location/');
+    return response.data;
+  },
+
+  saveCheckinLocation: async (location) => {
+    const response = await apiClient.put('/services/checkin_location/', location);
+    return response.data;
+  },
 };
 
 // Attendance API calls
@@ -230,10 +267,13 @@ export const publicCheckinApi = {
     return response.data;
   },
 
-  checkIn: async (token, memberId) => {
+  checkIn: async (token, memberId, verificationCode, location) => {
     const response = await apiClient.post('/public/checkin/', {
       token,
       member_id: memberId,
+      verification_code: verificationCode,
+      latitude: location.latitude,
+      longitude: location.longitude,
     });
     return response.data;
   },

@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from members.models import Member
-from services.models import Service
+from services.models import CheckinLocation, CheckinVerificationQR, Service
 from attendance.models import Attendance
 
 
@@ -94,6 +94,23 @@ class PublicCheckInInfoTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertIsNone(resp.data['member_match'])
 
+    def test_search_matches_member_name_and_id_in_one_query(self):
+        Member.objects.create(
+            member_id='WIS-2026-0001',
+            full_name='Test Member',
+            is_visitor=False,
+        )
+
+        name_resp = self.client.get(
+            f'/api/public/checkin/?token={self.token}&search=Test'
+        )
+        id_resp = self.client.get(
+            f'/api/public/checkin/?token={self.token}&search=0001'
+        )
+
+        self.assertEqual(name_resp.data['search_results'][0]['member_id'], 'WIS-2026-0001')
+        self.assertEqual(id_resp.data['search_results'][0]['member_id'], 'WIS-2026-0001')
+
 
 class PublicCheckInSubmitTests(APITestCase):
     """POST /api/public/checkin/"""
@@ -106,11 +123,22 @@ class PublicCheckInSubmitTests(APITestCase):
         )
         self.service = make_service()
         self.token = self.service.get_or_create_checkin_token()
+        self.verification_code = CheckinVerificationQR.get_active().token
+        self.location = CheckinLocation.objects.create(
+            latitude=5,
+            longitude=-0.2,
+            radius_meters=50,
+        )
+
+    def post_checkin_request(self, path, data, include_gps=True, **kwargs):
+        if include_gps:
+            data = {'latitude': 5, 'longitude': -0.2, **data}
+        return self.client.post(path, data, **kwargs)
 
     def test_checkin_success_creates_attendance(self):
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            {'token': self.token, 'member_id': 'WIS-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
@@ -120,14 +148,14 @@ class PublicCheckInSubmitTests(APITestCase):
         self.assertEqual(self.member.last_attendance_date, timezone.now().date())
 
     def test_checkin_duplicate_not_created_twice(self):
-        self.client.post(
+        self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            {'token': self.token, 'member_id': 'WIS-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            {'token': self.token, 'member_id': 'WIS-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
@@ -135,17 +163,21 @@ class PublicCheckInSubmitTests(APITestCase):
         self.assertIn('already checked in', resp.data['message'])
 
     def test_checkin_member_not_found(self):
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'DOES-NOT-EXIST'},
+            {
+                'token': self.token,
+                'member_id': 'DOES-NOT-EXIST',
+                'verification_code': self.verification_code,
+            },
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_checkin_missing_member_id(self):
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': ''},
+            {'token': self.token, 'member_id': '', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
@@ -156,9 +188,9 @@ class PublicCheckInSubmitTests(APITestCase):
             full_name='Visitor',
             is_visitor=True,
         )
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'VISITOR-1'},
+            {'token': self.token, 'member_id': 'VISITOR-1', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
@@ -168,9 +200,9 @@ class PublicCheckInSubmitTests(APITestCase):
         # Service happened two days ago — outside the grace window
         self.service.date = timezone.now().date() - timedelta(days=2)
         self.service.save()
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            {'token': self.token, 'member_id': 'WIS-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
@@ -186,9 +218,9 @@ class PublicCheckInSubmitTests(APITestCase):
             status='present',
             marked_by='manual',
         )
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            {'token': self.token, 'member_id': 'WIS-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
@@ -196,9 +228,9 @@ class PublicCheckInSubmitTests(APITestCase):
 
     def test_checkin_by_last_four_digits(self):
         """Members can type only the last 4 digits of their ID (e.g. 0001)."""
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': '0001'},
+            {'token': self.token, 'member_id': '0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
@@ -207,9 +239,9 @@ class PublicCheckInSubmitTests(APITestCase):
 
     def test_checkin_by_full_id_still_works(self):
         """Entering the full ID keeps working alongside the 4-digit shortcut."""
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': 'wis-2026-0001'},
+            {'token': self.token, 'member_id': 'wis-2026-0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
@@ -224,18 +256,150 @@ class PublicCheckInSubmitTests(APITestCase):
             full_name='Other Member',
             is_visitor=False,
         )
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': '0001'},
+            {'token': self.token, 'member_id': '0001', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('Multiple members', resp.data['error'])
 
     def test_checkin_by_last_four_no_match(self):
-        resp = self.client.post(
+        resp = self.post_checkin_request(
             '/api/public/checkin/',
-            {'token': self.token, 'member_id': '9999'},
+            {'token': self.token, 'member_id': '9999', 'verification_code': self.verification_code},
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_checkin_requires_current_verification_qr(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {'token': self.token, 'member_id': 'WIS-2026-0001'},
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(resp.data['success'])
+
+    def test_checkin_rejects_an_invalid_verification_qr(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': 'not-the-current-code',
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_expired_verification_qr_is_rejected(self):
+        qr = CheckinVerificationQR.get_active()
+        expired_code = qr.token
+        qr.expires_at = timezone.now() - timedelta(seconds=1)
+        qr.save(update_fields=['expires_at'])
+
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': expired_code,
+            },
+            format='json',
+        )
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotEqual(CheckinVerificationQR.get_active().token, expired_code)
+
+    def test_checkin_requires_gps_coordinates(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+            },
+            include_gps=False,
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('Location is required', resp.data['error'])
+
+    def test_checkin_accepts_location_inside_configured_radius(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+                'latitude': 5.00044,
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(resp.data['success'])
+
+    def test_checkin_rejects_location_just_outside_configured_radius(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+                'latitude': 5.00046,
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn('within 50 meters', resp.data['error'])
+        self.assertFalse(Attendance.objects.filter(member=self.member, service=self.service).exists())
+
+    def test_checkin_uses_updated_radius(self):
+        self.location.radius_meters = 100
+        self.location.save(update_fields=['radius_meters'])
+
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+                'latitude': 5.00046,
+            },
+            format='json',
+        )
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(resp.data['success'])
+
+    def test_checkin_fails_closed_when_church_location_is_not_configured(self):
+        self.location.latitude = None
+        self.location.longitude = None
+        self.location.save(update_fields=['latitude', 'longitude'])
+
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertIn('not configured', resp.data['error'])
+
+    def test_checkin_rejects_invalid_gps_coordinates(self):
+        resp = self.post_checkin_request(
+            '/api/public/checkin/',
+            {
+                'token': self.token,
+                'member_id': 'WIS-2026-0001',
+                'verification_code': self.verification_code,
+                'latitude': 91,
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('invalid location', resp.data['error'])

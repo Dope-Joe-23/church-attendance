@@ -1,6 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import jsQR from 'jsqr';
 import { publicCheckinApi } from '../services/api';
+import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
+import LoadingSpinner from '../components/LoadingSpinner';
 import wisLogo from '../assets/wis_logo.jpg';
 import '../styles/checkin.css';
 
@@ -23,31 +26,49 @@ const formatTime = (time) => {
   });
 };
 
+const getDeviceLocation = () => new Promise((resolve, reject) => {
+  if (!navigator.geolocation) {
+    reject(new Error('Location is not available in this browser. Please ask an attendant for help.'));
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => resolve({
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    }),
+    (error) => {
+      const message = error.code === error.PERMISSION_DENIED
+        ? 'Location permission is required to check in. Enable it or ask an attendant for help.'
+        : error.code === error.TIMEOUT
+          ? 'Getting your location timed out. Try again or ask an attendant for help.'
+          : 'Unable to determine your location. Try again or ask an attendant for help.';
+      reject(new Error(message));
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+  );
+});
+
 const PublicCheckIn = () => {
   const { token } = useParams();
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-
-  // Tab state: 'id' for Member ID input, 'search' for name search
-  const [activeTab, setActiveTab] = useState('search');
-
-  // Member ID input state (existing flow)
-  const [memberId, setMemberId] = useState('');
-
-  // Name search state (new flow)
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
-
-  // Shared state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
-  const [memberMatch, setMemberMatch] = useState(null);
-  const [lookingUp, setLookingUp] = useState(false);
   const searchInputRef = useRef(null);
   const searchDropdownRef = useRef(null);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanFrameRef = useRef(null);
+  const processingScanRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,9 +78,7 @@ const PublicCheckIn = () => {
       setLoadError(null);
       try {
         const data = await publicCheckinApi.getInfo(token);
-        if (!cancelled) {
-          setInfo(data);
-        }
+        if (!cancelled) setInfo(data);
       } catch (err) {
         if (!cancelled) {
           setInfo(null);
@@ -74,64 +93,33 @@ const PublicCheckIn = () => {
     return () => { cancelled = true; };
   }, [token]);
 
-  // Pre-check-in confirmation for Member ID tab: as soon as 4 digits are typed, look up the member
   useEffect(() => {
-    if (activeTab !== 'id' || !info || memberId.length !== 4) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLookingUp(true);
-      setMemberMatch(null);
-      try {
-        const data = await publicCheckinApi.getInfo(token, memberId);
-        if (!cancelled) {
-          setMemberMatch(data.member_match || { error: 'No member found with this number.' });
-        }
-      } catch {
-        if (!cancelled) setMemberMatch({ error: 'Could not verify member. Please try again.' });
-      } finally {
-        if (!cancelled) setLookingUp(false);
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [memberId, token, info, activeTab]);
+    const query = searchQuery.trim();
+    if (!info || selectedMember || query.length < 2) return undefined;
 
-  // Live search: debounce and fetch matching members
-  useEffect(() => {
-    if (activeTab !== 'search' || !info) return;
-    if (searchQuery.trim().length < 2) {
-      setSearchResults([]);
-      setSelectedMember(null);
-      return;
-    }
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const data = await publicCheckinApi.getInfo(token, null, searchQuery.trim());
-        if (!cancelled) {
-          setSearchResults(data.search_results || []);
-        }
+        const data = await publicCheckinApi.getInfo(token, null, query);
+        if (!cancelled) setSearchResults(data.search_results || []);
       } catch {
         if (!cancelled) setSearchResults([]);
       } finally {
         if (!cancelled) setSearchLoading(false);
       }
     }, 300);
+
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, token, info, activeTab]);
+  }, [searchQuery, token, info, selectedMember]);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (searchDropdownRef.current && !searchDropdownRef.current.contains(e.target)) {
-        // Don't close if clicking the input itself
-        if (searchInputRef.current && searchInputRef.current.contains(e.target)) return;
+    const handleClickOutside = (event) => {
+      if (searchDropdownRef.current && !searchDropdownRef.current.contains(event.target) &&
+          !searchInputRef.current?.contains(event.target)) {
         setSearchResults([]);
       }
     };
@@ -139,31 +127,30 @@ const PublicCheckIn = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSelectMember = (member) => {
-    setSelectedMember(member);
-    setSearchQuery(member.full_name);
-    setSearchResults([]);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const idToSubmit = activeTab === 'id' ? memberId.trim() : selectedMember?.member_id;
-    if (!idToSubmit) return;
+  const handleSubmit = useCallback(async (verificationCode) => {
+    if (!selectedMember || !verificationCode || processingScanRef.current) return;
+    processingScanRef.current = true;
+    setScannerOpen(false);
+    setCameraError(null);
     setSubmitting(true);
     setResult(null);
     try {
-      const data = await publicCheckinApi.checkIn(token, idToSubmit);
+      const location = await getDeviceLocation();
+      const data = await publicCheckinApi.checkIn(
+        token,
+        selectedMember.member_id,
+        verificationCode,
+        location,
+      );
       if (data.success) {
         setResult({
           success: true,
           title: "You're checked in!",
           message: data.message || 'Attendance recorded successfully.',
         });
-        setMemberId('');
-        setMemberMatch(null);
         setSearchQuery('');
-        setSelectedMember(null);
         setSearchResults([]);
+        setSelectedMember(null);
       } else {
         setResult({
           success: false,
@@ -179,45 +166,101 @@ const PublicCheckIn = () => {
           err.response?.data?.error ||
           err.response?.data?.message ||
           err.response?.data?.detail ||
+          err.message ||
           'Something went wrong. Please try again.',
       });
     } finally {
+      processingScanRef.current = false;
       setSubmitting(false);
     }
+  }, [selectedMember, token]);
+
+  useEffect(() => {
+    if (!scannerOpen || !selectedMember) return undefined;
+    let cancelled = false;
+    let videoElement = null;
+
+    const startScanner = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('Camera access is not available in this browser.');
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!video || !canvas) throw new Error('Unable to start the QR scanner.');
+
+        videoElement = video;
+        video.srcObject = stream;
+        await video.play();
+        video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+
+        const scanFrame = () => {
+          if (cancelled || !video.videoWidth || video.readyState < video.HAVE_ENOUGH_DATA) {
+            if (!cancelled) scanFrameRef.current = requestAnimationFrame(scanFrame);
+            return;
+          }
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert',
+          });
+          if (code?.data && !processingScanRef.current) {
+            handleSubmit(code.data);
+            return;
+          }
+          scanFrameRef.current = requestAnimationFrame(scanFrame);
+        };
+        scanFrameRef.current = requestAnimationFrame(scanFrame);
+      } catch (err) {
+        if (!cancelled) {
+          setCameraError(err.message || 'Unable to access the camera. Check camera permissions and try again.');
+          setScannerOpen(false);
+        }
+      }
+    };
+
+    startScanner();
+    return () => {
+      cancelled = true;
+      if (scanFrameRef.current) cancelAnimationFrame(scanFrameRef.current);
+      scanFrameRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      if (videoElement) videoElement.srcObject = null;
+    };
+  }, [scannerOpen, selectedMember, handleSubmit]);
+
+  const handleSelectMember = (member) => {
+    setSelectedMember(member);
+    setSearchQuery(member.full_name);
+    setSearchResults([]);
+    setResult(null);
+    setCameraError(null);
+    setScannerOpen(true);
   };
 
   const handleReset = () => {
     setResult(null);
-    setMemberMatch(null);
+    setCameraError(null);
     setSelectedMember(null);
     setSearchQuery('');
     setSearchResults([]);
-    setMemberId('');
-  };
-
-  const handleTabChange = (tab) => {
-    setActiveTab(tab);
-    setResult(null);
-    setMemberMatch(null);
-    setSelectedMember(null);
-    setSearchQuery('');
-    setSearchResults([]);
-    setMemberId('');
+    setScannerOpen(false);
   };
 
   const service = info?.service || null;
   const showForm = info && info.valid && info.checkin_open && !info.attendance_taken;
-
-  // Determine if submit is allowed
-  let canSubmit = false;
-  if (!submitting && showForm) {
-    if (activeTab === 'id') {
-      const memberFound = !!memberMatch?.full_name;
-      canSubmit = memberId.length === 4 && memberFound && !lookingUp;
-    } else {
-      canSubmit = !!selectedMember;
-    }
-  }
 
   return (
     <div className="public-checkin-page">
@@ -225,15 +268,11 @@ const PublicCheckIn = () => {
         <div className="checkin-card-header">
           <span className="church-badge"><img src={wisLogo} alt="WIS" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {info?.church_name || 'Church'}</span>
           <h1>Self Check-In</h1>
-          <p>Scan &amp; check in — no account needed</p>
+          <p>Find your profile, then scan the church verification QR</p>
         </div>
 
         <div className="checkin-card-body">
-          {loading && (
-            <div className="checkin-loading">
-              <p>Loading service details...</p>
-            </div>
-          )}
+          {loading && <div className="checkin-loading"><LoadingSpinner message="Loading service details..." compact /></div>}
 
           {!loading && loadError && (
             <div className="checkin-error-state">
@@ -254,7 +293,6 @@ const PublicCheckIn = () => {
           {!loading && info && info.valid && service && (
             <>
               <h2 className="checkin-service-name">{service.name}</h2>
-
               <div className="checkin-service-meta">
                 <div className="checkin-meta-item full-width">
                   <span className="label">Date</span>
@@ -281,13 +319,9 @@ const PublicCheckIn = () => {
                   ✋ Attendance has already been recorded for this service
                 </div>
               ) : info.checkin_open ? (
-                <div className="checkin-status-pill checkin-status-open">
-                  🟢 Check-in is open
-                </div>
+                <div className="checkin-status-pill checkin-status-open">🟢 Check-in is open</div>
               ) : (
-                <div className="checkin-status-pill checkin-status-closed">
-                  🕐 {info.checkin_message}
-                </div>
+                <div className="checkin-status-pill checkin-status-closed">🕐 {info.checkin_message}</div>
               )}
 
               {showForm && (
@@ -301,171 +335,119 @@ const PublicCheckIn = () => {
                   )}
 
                   {!result?.success && (
-                    <>
-                      {/* Tab switcher */}
-                      <div className="checkin-tabs">
-                        <button
-                          className={`checkin-tab ${activeTab === 'search' ? 'active' : ''}`}
-                          onClick={() => handleTabChange('search')}
-                          type="button"
-                        >
-                          🔍 Search by Name
-                        </button>
-                        <button
-                          className={`checkin-tab ${activeTab === 'id' ? 'active' : ''}`}
-                          onClick={() => handleTabChange('id')}
-                          type="button"
-                        >
-                          🆔 Member ID
-                        </button>
+                    <div className="checkin-tab-content">
+                      <label htmlFor="checkin-member-search">Search by name or Member ID</label>
+                      <div className="checkin-search-wrapper" ref={searchDropdownRef}>
+                        <input
+                          ref={searchInputRef}
+                          id="checkin-member-search"
+                          type="text"
+                          className="checkin-id-input"
+                          placeholder="Enter your name or Member ID"
+                          value={searchQuery}
+                          onChange={(event) => {
+                            const nextQuery = event.target.value;
+                            setSearchQuery(nextQuery);
+                            setSelectedMember(null);
+                            setResult(null);
+                            if (nextQuery.trim().length < 2) {
+                              setSearchResults([]);
+                              setSearchLoading(false);
+                            }
+                          }}
+                          disabled={submitting}
+                          autoComplete="off"
+                          autoFocus
+                        />
+                        {searchLoading && (
+                          <div className="checkin-search-status">
+                            <InlineLoadingSpinner /> Searching...
+                          </div>
+                        )}
+                        {!searchLoading && searchResults.length > 0 && (
+                          <div className="checkin-search-dropdown">
+                            {searchResults.map((member) => (
+                              <button
+                                key={member.member_id}
+                                type="button"
+                                className={`checkin-search-item ${selectedMember?.member_id === member.member_id ? 'selected' : ''}`}
+                                onClick={() => handleSelectMember(member)}
+                              >
+                                <span className="checkin-search-item-avatar">👤</span>
+                                <div className="checkin-search-item-info">
+                                  <span className="checkin-search-item-name">{member.full_name}</span>
+                                  <span className="checkin-search-item-id">{member.member_id}</span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {!searchLoading && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
+                          <div className="checkin-search-status checkin-search-empty">
+                            No members found matching "{searchQuery}"
+                          </div>
+                        )}
                       </div>
 
-                      {/* Tab: Search by Name */}
-                      {activeTab === 'search' && (
-                        <div className="checkin-tab-content">
-                          <label htmlFor="checkin-name-search">Type your name to find your profile</label>
-                          <div className="checkin-search-wrapper" ref={searchDropdownRef}>
-                            <input
-                              ref={searchInputRef}
-                              id="checkin-name-search"
-                              type="text"
-                              className="checkin-id-input"
-                              placeholder="e.g. John Doe"
-                              value={searchQuery}
-                              onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setSelectedMember(null);
-                              }}
-                              disabled={submitting}
-                              autoComplete="off"
-                              autoFocus
-                            />
-
-                            {searchLoading && (
-                              <div className="checkin-search-status">Searching...</div>
-                            )}
-
-                            {!searchLoading && searchResults.length > 0 && (
-                              <div className="checkin-search-dropdown">
-                                {searchResults.map((member) => (
-                                  <button
-                                    key={member.member_id}
-                                    type="button"
-                                    className={`checkin-search-item ${selectedMember?.member_id === member.member_id ? 'selected' : ''}`}
-                                    onClick={() => handleSelectMember(member)}
-                                  >
-                                    <span className="checkin-search-item-avatar">👤</span>
-                                    <div className="checkin-search-item-info">
-                                      <span className="checkin-search-item-name">{member.full_name}</span>
-                                      <span className="checkin-search-item-id">{member.member_id}</span>
-                                    </div>
-                                    {selectedMember?.member_id === member.member_id && (
-                                      <span className="checkin-search-item-check">✓</span>
-                                    )}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-
-                            {!searchLoading && searchQuery.length >= 2 && searchResults.length === 0 && (
-                              <div className="checkin-search-status checkin-search-empty">
-                                No members found matching "{searchQuery}"
-                              </div>
-                            )}
+                      {selectedMember && (
+                        <div className="checkin-confirm">
+                          <div className="checkin-confirm-avatar">👤</div>
+                          <div className="checkin-confirm-text">
+                            <p className="checkin-confirm-question">Selected profile</p>
+                            <p className="checkin-confirm-name">{selectedMember.full_name}</p>
+                            <p className="checkin-confirm-note">ID: {selectedMember.member_id}</p>
                           </div>
-
-                          {selectedMember && (
-                            <div className="checkin-confirm">
-                              <div className="checkin-confirm-avatar">👤</div>
-                              <div className="checkin-confirm-text">
-                                <p className="checkin-confirm-question">Is this you?</p>
-                                <p className="checkin-confirm-name">{selectedMember.full_name}</p>
-                                <p className="checkin-confirm-note">ID: {selectedMember.member_id}</p>
-                              </div>
-                            </div>
-                          )}
-
-                          <button
-                            type="button"
-                            className="checkin-submit-btn"
-                            disabled={!canSubmit}
-                            onClick={handleSubmit}
-                          >
-                            {submitting ? 'Checking in…' : selectedMember ? "✓ Yes, Check Me In" : '✓ Check In'}
-                          </button>
-                          <p className="checkin-form-hint">
-                            Start typing your name and select yourself from the list.
-                          </p>
                         </div>
                       )}
 
-                      {/* Tab: Member ID */}
-                      {activeTab === 'id' && (
-                        <div className="checkin-tab-content">
-                          <label htmlFor="checkin-member-id">Last 4 digits of your Member ID</label>
-                          <input
-                            id="checkin-member-id"
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            maxLength={4}
-                            className="checkin-id-input"
-                            placeholder="e.g. 0001"
-                            value={memberId}
-                            onChange={(e) => {
-                              const next = e.target.value.replace(/\D/g, '').slice(0, 4);
-                              setMemberId(next);
-                              if (next.length !== 4) setMemberMatch(null);
-                            }}
-                            disabled={submitting}
-                            autoComplete="off"
-                            autoFocus
-                          />
-
-                          {lookingUp && (
-                            <p className="checkin-form-hint" style={{ marginTop: '0.5rem' }}>
-                              Looking up member…
-                            </p>
-                          )}
-
-                          {!lookingUp && memberMatch?.full_name && (
-                            <div className="checkin-confirm">
-                              <div className="checkin-confirm-avatar">👤</div>
-                              <div className="checkin-confirm-text">
-                                <p className="checkin-confirm-question">Is this you?</p>
-                                <p className="checkin-confirm-name">{memberMatch.full_name}</p>
-                                <p className="checkin-confirm-note">Not you? Edit the number above.</p>
-                              </div>
-                            </div>
-                          )}
-
-                          {!lookingUp && memberMatch?.error && memberId.length === 4 && (
-                            <div className="checkin-alert checkin-alert-error" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-                              {memberMatch.error}
-                            </div>
-                          )}
-
-                          <button
-                            type="submit"
-                            className="checkin-submit-btn"
-                            disabled={!canSubmit}
-                          >
-                            {submitting ? 'Checking in…' : memberMatch?.full_name ? "✓ Yes, Check Me In" : '✓ Check In'}
-                          </button>
-                          <p className="checkin-form-hint">
-                            The last 4 digits of your Member ID are printed on your membership card (e.g. 0001).
-                          </p>
-                        </div>
+                      {cameraError && (
+                        <div className="checkin-alert checkin-alert-error" role="alert">{cameraError}</div>
                       )}
-                    </>
+
+                      {selectedMember && (
+                        <>
+                          <p className="checkin-form-hint">
+                            Scan the shared verification QR posted at the church, then allow location access to confirm you are nearby. Your camera opens automatically after profile selection.
+                          </p>
+                          {scannerOpen ? (
+                            <div className="member-verification-scanner">
+                              <video ref={videoRef} autoPlay playsInline muted aria-label="Verification QR scanner" />
+                              <canvas ref={canvasRef} hidden />
+                              <button
+                                type="button"
+                                className="checkin-another-btn"
+                                onClick={() => setScannerOpen(false)}
+                              >
+                                Close scanner
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="checkin-submit-btn"
+                              disabled={submitting}
+                              onClick={() => {
+                                setCameraError(null);
+                                setScannerOpen(true);
+                              }}
+                            >
+                              {submitting ? (
+                                <> <InlineLoadingSpinner /> Checking in…</>
+                              ) : 'Open verification scanner'}
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {!selectedMember && (
+                        <p className="checkin-form-hint">
+                          Search by your name or any part of your Member ID, then select your profile.
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   {result?.success && (
-                    <button
-                      type="button"
-                      className="checkin-another-btn"
-                      onClick={handleReset}
-                    >
+                    <button type="button" className="checkin-another-btn" onClick={handleReset}>
                       Check in another member
                     </button>
                   )}

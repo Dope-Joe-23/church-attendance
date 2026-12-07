@@ -98,6 +98,10 @@ python manage.py collectstatic --noinput
 python manage.py createsuperuser
 ```
 
+When upgrading a database previously used by the SaaS/tenant branch, back it up before migrating. The single-tenant cleanup migration preserves business rows and removes legacy tenant columns only when each business table contains data for at most one tenant; it stops rather than discard data if multiple tenants are present. Tenant registry tables are left untouched.
+
+The shared member-verification QR is created automatically on first use and expires after one week by default. Administrators can change its rotation period (one week, month, or year), print it, or rotate it from **Admin Office**. The same page captures the church's GPS location and configures the allowed check-in radius (50 meters by default). Capture the location while physically at the church; members must grant browser location access, and geolocation requires HTTPS outside localhost. GPS is an approximate, potentially spoofable proximity check, not proof of physical presence. Run `migrate` after deployment to create the QR credential and geofence tables. A printed QR can be decoded by a phone's built-in camera; the server validates its current token, but the QR cannot be made readable only by the in-page scanner.
+
 ### 7. Configure Gunicorn
 
 Create `/etc/systemd/system/church-gunicorn.service`:
@@ -283,9 +287,25 @@ server {
    DB_PORT=<your-postgres-addon-port>
    CORS_ALLOWED_ORIGINS=https://<your-front-end>.vercel.app
    FRONTEND_URL=https://<your-front-end>.vercel.app   # REQUIRED — used to build the self check-in QR links members scan; if unset it defaults to http://localhost:5173 and printed QRs will point at localhost!
-   CELERY_BROKER_URL=redis://<render-redis-host>:6379/0   # if using Redis
+   CELERY_BROKER_URL=redis://<render-redis-host>:6379/0   # only required if using the Celery scheduler
+   TWILIO_ACCOUNT_SID=<your-twilio-account-sid>          # for existing QR-code WhatsApp sending
+   TWILIO_AUTH_TOKEN=<your-twilio-auth-token>             # keep this secret
+   TWILIO_WHATSAPP_FROM=whatsapp:+<approved-sender>       # Twilio WhatsApp-enabled sender
    ```
-   Render also offers Postgres and Redis as managed add-ons—provision those and wire the connection strings into the environment variables.
+   Render also offers Postgres and Redis as managed add-ons—provision them as needed and wire the connection strings into the environment variables.
+
+   **Database setting precedence:** Django uses `DATABASE_URL` whenever it is set; the individual `DB_*` settings above are used only when `DATABASE_URL` is empty or unset. If switching from Supabase to Render Postgres, remove the old `DATABASE_URL` from the Render service or replace it with the current database's connection URL. For Supabase's transaction pooler (`*.pooler.supabase.com:6543`), use the exact pooler URL and username Supabase provides (typically `postgres.<project-ref>`). An `ENOTFOUND tenant/user ... not found` error means the pooler cannot match that tenant/user; verify the project reference and credentials in the provider dashboard rather than changing Django migrations.
+
+   **Automatic absence marking needs a scheduler; Gunicorn alone does not run it.** The simplest Render setup is a Cron Job:
+   - Create a Cron Job using this repository, with build command `pip install -r backend/requirements.txt`.
+   - Set its schedule to `*/5 * * * *` and command to `cd backend && python manage.py auto_mark_ended_sessions`.
+   - Give it the same database environment variables as the web service. This option does not require Redis.
+
+   Alternatively, use Celery by creating one Render Background Worker for task execution and a separate Background Worker for Celery Beat, with the same repository, build command, and database/broker environment variables:
+   - Worker start command: `cd backend && celery -A church_config worker -l info`
+   - Beat start command: `cd backend && celery -A church_config beat -l info`
+
+   Celery requires Redis and exactly one Beat instance. Choose either the Cron Job or Celery Beat scheduler, not both. Both run the same idempotent task every five minutes; it catches up ended sessions after an outage.
 
 4. **Database**:
    - Create the database via the Render Postgres add-on or external provider.

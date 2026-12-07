@@ -6,8 +6,11 @@ Used by both:
 - the public (no-account) self check-in flow (GET/POST /public/checkin/)
 """
 from datetime import datetime, timedelta
+import math
+import secrets
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -18,7 +21,7 @@ from rest_framework.views import APIView
 from .models import Attendance
 from .tasks import schedule_member_absenteeism_update
 from members.models import Member
-from services.models import Service
+from services.models import CheckinLocation, CheckinVerificationQR, Service
 
 
 def serialize_checkin_attendance(attendance):
@@ -80,6 +83,83 @@ def checkin_window_status(service):
     if now > close_dt:
         return False, 'Check-in has closed for this service.', open_dt, close_dt
     return True, 'Check-in is open.', open_dt, close_dt
+
+
+def validate_church_proximity(data):
+    """Require valid GPS coordinates inside the configured church radius."""
+    location = CheckinLocation.objects.filter(pk=1).first()
+    if not location or not location.is_configured:
+        return Response(
+            {
+                'valid': False,
+                'success': False,
+                'error': 'Church check-in location is not configured. Please ask an attendant.',
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    raw_latitude = data.get('latitude')
+    raw_longitude = data.get('longitude')
+    if isinstance(raw_latitude, bool) or isinstance(raw_longitude, bool):
+        raw_latitude = raw_longitude = None
+    try:
+        latitude = float(raw_latitude)
+        longitude = float(raw_longitude)
+    except (TypeError, ValueError):
+        return Response(
+            {
+                'valid': False,
+                'success': False,
+                'error': 'Location is required to check in. Enable GPS or ask an attendant for help.',
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if (
+        not math.isfinite(latitude)
+        or not math.isfinite(longitude)
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        return Response(
+            {
+                'valid': False,
+                'success': False,
+                'error': 'The device returned an invalid location. Enable GPS or ask an attendant for help.',
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    church_latitude = math.radians(float(location.latitude))
+    church_longitude = math.radians(float(location.longitude))
+    member_latitude = math.radians(latitude)
+    member_longitude = math.radians(longitude)
+    latitude_delta = member_latitude - church_latitude
+    longitude_delta = member_longitude - church_longitude
+    haversine = (
+        math.sin(latitude_delta / 2) ** 2
+        + math.cos(church_latitude)
+        * math.cos(member_latitude)
+        * math.sin(longitude_delta / 2) ** 2
+    )
+    distance_meters = 6_371_000 * 2 * math.atan2(
+        math.sqrt(min(1, haversine)),
+        math.sqrt(max(0, 1 - haversine)),
+    )
+
+    if distance_meters > location.radius_meters:
+        return Response(
+            {
+                'valid': False,
+                'success': False,
+                'error': (
+                    f'You must be within {location.radius_meters} meters of the church to check in. '
+                    'Move closer or ask an attendant for help.'
+                ),
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
 
 
 def resolve_member(member_id):
@@ -271,12 +351,13 @@ class PublicCheckinView(APIView):
                     'error': resolve_error.data.get('error', 'Unable to find member.')
                 }
 
-        # Optional name search: return matching members for the live-search UI
+        # Unified lookup matches either a member name or member ID.
         search_query = (request.query_params.get('search') or '').strip()
         search_results = []
         if search_query and len(search_query) >= 2:
             members_qs = Member.objects.filter(
-                full_name__icontains=search_query,
+                Q(full_name__icontains=search_query) |
+                Q(member_id__icontains=search_query),
                 is_visitor=False,
             ).order_by('full_name')[:15]
             search_results = [
@@ -316,6 +397,21 @@ class PublicCheckinView(APIView):
         if error:
             return error
 
+        verification_code = (request.data.get('verification_code') or '').strip()
+        credential = CheckinVerificationQR.get_active()
+        if not verification_code or not secrets.compare_digest(
+            verification_code,
+            credential.token,
+        ):
+            return Response(
+                {
+                    'valid': False,
+                    'success': False,
+                    'error': 'Scan the current church verification QR code to complete check-in.',
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         member, error = resolve_member(request.data.get('member_id'))
         if error:
             return error
@@ -332,6 +428,10 @@ class PublicCheckinView(APIView):
                 {'valid': False, 'success': False, 'error': message, 'checkin_message': message},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        location_error = validate_church_proximity(request.data)
+        if location_error:
+            return location_error
 
         _, http_status, payload = perform_checkin(member, service)
         return Response(payload, status=http_status)

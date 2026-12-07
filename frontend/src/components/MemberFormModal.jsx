@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AiOutlineLoading3Quarters } from 'react-icons/ai';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import '../styles/components.css';
 
 const DEPARTMENT_CHOICES = [
@@ -468,7 +468,7 @@ const MemberFormModal = ({
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
-              {isSubmitting && <AiOutlineLoading3Quarters className="button-spinner" aria-hidden="true" />}
+              {isSubmitting && <InlineLoadingSpinner />}
               {isSubmitting ? `${isEditing ? 'Updating' : 'Creating'} Member...` : `${isEditing ? 'Update' : 'Create'} Member`}
             </button>
           </div>

@@ -1250,13 +1250,7 @@
   flex-shrink: 0;
   color: currentColor;
   transform-origin: center;
-  animation: buttonSpin 0.8s linear infinite;
-}
-
-@keyframes buttonSpin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: church-button-loading 0.9s ease-in-out infinite;
 }
 
 .login-error {

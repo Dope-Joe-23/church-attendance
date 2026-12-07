@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import '../styles/components.css';
 
 const AddServiceDateModal = ({
@@ -143,7 +144,9 @@ const AddServiceDateModal = ({
               className="btn btn-success"
               disabled={isLoading || !selectedDate}
             >
-              {isLoading ? 'Creating...' : 'Create Instance'}
+              {isLoading ? (
+                <> <InlineLoadingSpinner /> Creating...</>
+              ) : 'Create Instance'}
             </button>
           </div>
         </form>

@@ -84,7 +84,7 @@ const Navigation = ({ isAuthenticated, onLogout }) => {
               </li>
               <li className="nav-item">
                 <a href="/invitations" className={`nav-link ${isActive('/invitations') ? 'active' : ''}`}>
-                  🎫 Invitations
+                  Admin Office
                 </a>
               </li>
               <li className="nav-item notification-item">

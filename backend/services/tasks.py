@@ -6,8 +6,8 @@ when service end times pass.
 """
 from celery import shared_task
 from django.utils import timezone
-from django.db.models import Count
-from datetime import datetime
+from django.db import transaction
+from django.db.models import Q
 import logging
 
 logger = logging.getLogger(__name__)
@@ -34,26 +34,17 @@ def auto_mark_absent_for_ended_services(self):
         from members.models import Member
         from members.utils import update_absenteeism_alerts
         
-        now = timezone.now().time()
-        today = timezone.now().date()
-        
-        # Find services that have ended but not fully marked
+        now = timezone.localtime()
+        today = now.date()
+        current_time = now.time()
+
         ended_services = Service.objects.filter(
-            date=today,
+            date__isnull=False,
             end_time__isnull=False,
-            end_time__lt=now,  # End time has passed
-        ).exclude(
-            # Exclude services that have already been fully processed
-            # (all members have attendance records)
-            id__in=Attendance.objects.filter(
-                service__date=today,
-                service__end_time__isnull=False,
-            ).values('service_id').annotate(
-                count=Count('id')
-            ).filter(
-                count=Count('service__attendances')
-            ).values_list('service_id', flat=True)
-        )
+        ).filter(
+            Q(date__lt=today)
+            | Q(date=today, end_time__lte=current_time)
+        ).order_by('date', 'end_time', 'id')
         
         summary = {
             'services_processed': 0,
@@ -62,36 +53,40 @@ def auto_mark_absent_for_ended_services(self):
             'errors': [],
         }
         
-        for service in ended_services:
+        for service in ended_services.iterator():
             try:
-                # Get all non-visitor members
-                members = Member.objects.filter(is_visitor=False)
-                
-                for member in members:
-                    # Check if member already has attendance record
-                    existing = Attendance.objects.filter(
-                        member=member,
+                marked_for_service = 0
+                with transaction.atomic():
+                    recorded_member_ids = Attendance.objects.filter(
                         service=service
-                    ).first()
-                    
-                    if not existing:
-                        # Create absent record
-                        Attendance.objects.create(
+                    ).values_list('member_id', flat=True)
+                    members_without_attendance = Member.objects.filter(
+                        is_visitor=False
+                    ).exclude(pk__in=recorded_member_ids)
+
+                    for member in members_without_attendance.iterator():
+                        _, created = Attendance.objects.get_or_create(
                             member=member,
                             service=service,
-                            status='absent',
-                            marked_by='auto',
-                            is_auto_marked=True,  # For backward compatibility
+                            defaults={
+                                'status': 'absent',
+                                'marked_by': 'auto',
+                                'is_auto_marked': True,
+                            },
                         )
-                        
-                        # Update absenteeism alerts
-                        update_absenteeism_alerts(member)
-                        
-                        summary['total_members_marked'] += 1
-                        summary['alerts_updated'] += 1
-                
+                        if created:
+                            update_absenteeism_alerts(member)
+                            marked_for_service += 1
+
                 summary['services_processed'] += 1
-                logger.info(f"Auto-marked {service.name} ({service.date}): {summary['total_members_marked']} members marked absent")
+                summary['total_members_marked'] += marked_for_service
+                summary['alerts_updated'] += marked_for_service
+                logger.info(
+                    'Auto-marked %s (%s): %s members marked absent',
+                    service.name,
+                    service.date,
+                    marked_for_service,
+                )
                 
             except Exception as e:
                 error_msg = f"Error processing service {service.id}: {str(e)}"

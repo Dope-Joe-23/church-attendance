@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import jsQR from 'jsqr';
 import { attendanceApi } from '../services/api';
+import InlineLoadingSpinner from './InlineLoadingSpinner';
 import '../styles/components.css';
 
 const INACTIVITY_TIMEOUT_MS = 30 * 1000; // 30 seconds
@@ -405,7 +406,7 @@ const AttendanceScanner = ({ service, onCheckinSuccess }) => {
             disabled={!service || manualCheckinLoading}
             aria-busy={manualCheckinLoading}
           >
-            {manualCheckinLoading && <span className="button-spinner" aria-hidden="true"></span>}
+            {manualCheckinLoading && <InlineLoadingSpinner />}
             {manualCheckinLoading ? 'Checking...' : 'Check In'}
           </button>
         </div>

@@ -450,3 +450,207 @@
     font-size: 16px;
   }
 }
+
+.care-absentee-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.care-absentee-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid #e8e5f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.care-absentee-toolbar p {
+  margin: 0;
+  color: #514d63;
+}
+
+.care-absentee-toolbar strong {
+  color: var(--brand-navy);
+}
+
+.care-absentee-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 340px);
+  padding: 9px 12px;
+  border: 1px solid #dedbe8;
+  border-radius: 10px;
+  color: #756f85;
+  background: #fff;
+}
+
+.care-absentee-search:focus-within {
+  border-color: var(--brand-navy);
+  box-shadow: 0 0 0 3px rgb(36 16 106 / 10%);
+}
+
+.care-absentee-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #29253d;
+  font: inherit;
+}
+
+.care-absentee-list {
+  display: grid;
+  gap: 12px;
+}
+
+.care-absentee-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 20px;
+  border: 1px solid #e8e5f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(30 20 70 / 4%);
+}
+
+.care-absentee-member {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  min-width: 0;
+  flex: 1;
+}
+
+.care-absentee-name h2 {
+  margin: 0;
+  color: #29253d;
+  font-size: 1rem;
+}
+
+.care-absentee-name span {
+  color: #777386;
+  font-size: 0.82rem;
+}
+
+.care-absence-pill {
+  justify-self: start;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #fff2d6;
+  color: #76510a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.care-absentee-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  grid-column: 1 / -1;
+  color: #686476;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.care-absentee-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.care-absentee-action {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #e2dfeb;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--brand-navy);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.care-absentee-action svg {
+  width: 20px;
+  height: 20px;
+}
+
+.care-absentee-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--brand-yellow);
+  background: #fff9df;
+}
+
+.care-absentee-action:focus-visible {
+  outline: 3px solid rgb(243 195 22 / 55%);
+  outline-offset: 2px;
+}
+
+.care-absentee-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.care-absentee-whatsapp-missing {
+  border-style: dashed;
+  color: #777386;
+}
+
+.care-absentee-state {
+  display: grid;
+  min-height: 180px;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid #e8e5f0;
+  border-radius: 14px;
+  background: #fff;
+  color: #686476;
+  text-align: center;
+}
+
+.care-absentee-state p {
+  margin: 0;
+}
+
+.care-absentee-error {
+  color: #9c2531;
+}
+
+@media (max-width: 700px) {
+  .care-absentee-toolbar,
+  .care-absentee-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .care-absentee-toolbar {
+    padding: 14px;
+  }
+
+  .care-absentee-search {
+    width: auto;
+  }
+
+  .care-absentee-card {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .care-absentee-actions {
+    justify-content: flex-start;
+  }
+}
