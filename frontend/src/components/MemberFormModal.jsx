@@ -67,8 +67,21 @@ const MemberFormModal = ({
   error,
   isSubmitting = false,
 }) => {
-  const { churchName, location } = useChurchIdentity();
+  const { churchName, location, member_form_config: memberFormConfig } = useChurchIdentity();
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const config = memberFormConfig || {};
+  const enabledFields = config.enabled_fields;
+  const requiredFields = config.required_fields || ['full_name', 'phone'];
+  const options = config.options || {};
+  const selectionModes = config.selection_modes || {};
+  const customFields = (config.custom_fields || []).filter((field) => field.enabled !== false);
+  const isFieldEnabled = (field) => !enabledFields || enabledFields.includes(field);
+  const isFieldRequired = (field) => requiredFields.includes(field);
+  const getOptions = (field, fallback) => options[field]?.length ? options[field] : fallback;
+  const departmentOptions = getOptions('department', DEPARTMENT_CHOICES);
+  const classOptions = getOptions('class_name', CLASS_CHOICES);
+  const committeeOptions = getOptions('committee', COMMITTEE_CHOICES);
 
   // Validate phone: exactly 10 digits
   const validatePhone = (value) => {
@@ -148,20 +161,23 @@ const MemberFormModal = ({
           )}
 
           <div className="modal-body form-body">
+            {isFieldEnabled('full_name') && (
             <div className="form-group full-width">
-              <label>Full Name *</label>
+              <label>Full Name {isFieldRequired('full_name') ? '*' : ''}</label>
               <input
                 type="text"
                 value={formData.full_name}
                 onChange={(e) =>
                   onFormChange({ ...formData, full_name: e.target.value })
                 }
-                required
+                required={isFieldRequired('full_name')}
                 className="input-field"
                 placeholder="Enter full name"
               />
             </div>
+            )}
 
+            {isFieldEnabled('date_of_birth') && (
             <div className="form-group half-width">
               <label>Date of Birth</label>
               <input
@@ -173,7 +189,9 @@ const MemberFormModal = ({
                 className="input-field"
               />
             </div>
+            )}
 
+            {isFieldEnabled('sex') && (
             <div className="form-group half-width">
               <label>Sex</label>
               <select
@@ -184,16 +202,18 @@ const MemberFormModal = ({
                 className="input-field"
               >
                 <option value="">Select Sex</option>
-                {SEX_CHOICES.map((sex) => (
+                {(options.sex?.length ? options.sex : SEX_CHOICES).map((sex) => (
                   <option key={sex.value} value={sex.value}>
                     {sex.label}
                   </option>
                 ))}
               </select>
             </div>
+            )}
 
+            {isFieldEnabled('phone') && (
             <div className="form-group half-width">
-              <label>Contact *</label>
+              <label>Contact {isFieldRequired('phone') ? '*' : ''}</label>
               <input
                 type="tel"
                 value={formData.phone}
@@ -201,14 +221,17 @@ const MemberFormModal = ({
                 className={`input-field ${fieldErrors.phone ? 'input-error' : ''}`}
                 placeholder="10-digit phone number"
                 maxLength={12}
+                required={isFieldRequired('phone')}
               />
               {fieldErrors.phone && (
                 <span className="field-error">{fieldErrors.phone}</span>
               )}
             </div>
+            )}
 
+            {isFieldEnabled('email') && (
             <div className="form-group half-width">
-              <label>Email Address *</label>
+              <label>Email Address {isFieldRequired('email') ? '*' : ''}</label>
               <div className="email-input-wrapper">
                 <input
                   type="text"
@@ -223,7 +246,9 @@ const MemberFormModal = ({
                 <span className="field-error">{fieldErrors.email}</span>
               )}
             </div>
+            )}
 
+            {isFieldEnabled('place_of_residence') && (
             <div className="form-group half-width">
               <label>Place of Residence</label>
               <input
@@ -236,7 +261,9 @@ const MemberFormModal = ({
                 placeholder="Enter place of residence"
               />
             </div>
+            )}
 
+            {isFieldEnabled('profession') && (
             <div className="form-group half-width">
               <label>Profession</label>
               <input
@@ -249,61 +276,96 @@ const MemberFormModal = ({
                 placeholder="Enter profession"
               />
             </div>
+            )}
 
+            {isFieldEnabled('department') && (
             <div className="form-group half-width">
               <label>Department</label>
-              <select
-                value={formData.department}
-                onChange={(e) =>
-                  onFormChange({ ...formData, department: e.target.value })
-                }
-                className="input-field"
-              >
-                <option value="">Select Department</option>
-                {DEPARTMENT_CHOICES.map((dept) => (
-                  <option key={dept.value} value={dept.value}>
-                    {dept.label}
-                  </option>
-                ))}
-              </select>
+              {(selectionModes.department || 'single') === 'multiple' ? (
+                <div className="choice-checkboxes">
+                  {departmentOptions.map((dept) => (
+                    <label key={dept.value}>
+                      <input
+                        type="checkbox"
+                        checked={(formData.department || []).includes(dept.value)}
+                        onChange={(event) => {
+                          const selected = Array.isArray(formData.department) ? formData.department : [];
+                          onFormChange({
+                            ...formData,
+                            department: event.target.checked
+                              ? [...selected, dept.value]
+                              : selected.filter((value) => value !== dept.value),
+                          });
+                        }}
+                      />
+                      {dept.label}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <select
+                  value={Array.isArray(formData.department) ? (formData.department[0] || '') : formData.department}
+                  onChange={(e) => onFormChange({ ...formData, department: e.target.value })}
+                  className="input-field"
+                >
+                  <option value="">Select Department</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept.value} value={dept.value}>{dept.label}</option>
+                  ))}
+                </select>
+              )}
             </div>
+            )}
 
+            {isFieldEnabled('class_name') && (
             <div className="form-group half-width">
               <label>Class</label>
-              <select
-                value={formData.class_name || ''}
-                onChange={(e) =>
-                  onFormChange({ ...formData, class_name: e.target.value })
-                }
-                className="input-field"
-              >
-                <option value="">Select Class</option>
-                {CLASS_CHOICES.map((cls) => (
-                  <option key={cls.value} value={cls.value}>
-                    {cls.label}
-                  </option>
-                ))}
-              </select>
+              {(selectionModes.class_name || 'single') === 'multiple' ? (
+                <div className="choice-checkboxes">
+                  {classOptions.map((cls) => (
+                    <label key={cls.value}>
+                      <input type="checkbox" checked={(formData.class_name || []).includes(cls.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.class_name) ? formData.class_name : [];
+                        onFormChange({ ...formData, class_name: event.target.checked ? [...selected, cls.value] : selected.filter((value) => value !== cls.value) });
+                      }} />
+                      {cls.label}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <select value={Array.isArray(formData.class_name) ? (formData.class_name[0] || '') : (formData.class_name || '')} onChange={(e) => onFormChange({ ...formData, class_name: e.target.value })} className="input-field">
+                  <option value="">Select Class</option>
+                  {classOptions.map((cls) => <option key={cls.value} value={cls.value}>{cls.label}</option>)}
+                </select>
+              )}
             </div>
+            )}
 
+            {isFieldEnabled('committee') && (
             <div className="form-group half-width">
               <label>Committee</label>
-              <select
-                value={formData.committee || ''}
-                onChange={(e) =>
-                  onFormChange({ ...formData, committee: e.target.value })
-                }
-                className="input-field"
-              >
-                <option value="">Select Committee</option>
-                {COMMITTEE_CHOICES.map((com) => (
-                  <option key={com.value} value={com.value}>
-                    {com.label}
-                  </option>
-                ))}
-              </select>
+              {(selectionModes.committee || 'multiple') === 'multiple' ? (
+                <div className="choice-checkboxes">
+                  {committeeOptions.map((com) => (
+                    <label key={com.value}>
+                      <input type="checkbox" checked={(formData.committee || []).includes(com.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.committee) ? formData.committee : [];
+                        onFormChange({ ...formData, committee: event.target.checked ? [...selected, com.value] : selected.filter((value) => value !== com.value) });
+                      }} />
+                      {com.label}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <select value={Array.isArray(formData.committee) ? (formData.committee[0] || '') : (formData.committee || '')} onChange={(e) => onFormChange({ ...formData, committee: e.target.value })} className="input-field">
+                  <option value="">Select Committee</option>
+                  {committeeOptions.map((com) => <option key={com.value} value={com.value}>{com.label}</option>)}
+                </select>
+              )}
             </div>
+            )}
 
+            {isFieldEnabled('marital_status') && (
             <div className="form-group half-width">
               <label>Marital Status</label>
               <select
@@ -314,14 +376,83 @@ const MemberFormModal = ({
                 className="input-field"
               >
                 <option value="">Select Marital Status</option>
-                {MARITAL_STATUS_CHOICES.map((status) => (
+                {(options.marital_status?.length ? options.marital_status : MARITAL_STATUS_CHOICES).map((status) => (
                   <option key={status.value} value={status.value}>
                     {status.label}
                   </option>
                 ))}
               </select>
             </div>
+            )}
 
+            {customFields.map((field) => {
+              const value = formData.custom_data?.[field.key] ?? '';
+              const updateCustomValue = (nextValue) => onFormChange({
+                ...formData,
+                custom_data: { ...(formData.custom_data || {}), [field.key]: nextValue },
+              });
+              return (
+                <div className={`form-group ${field.type === 'textarea' ? 'full-width' : 'half-width'}`} key={field.key}>
+                  <label>{field.label}{field.required ? ' *' : ''}</label>
+                  {field.type === 'select' ? (
+                    field.selection_mode === 'multiple' ? (
+                      <div className="choice-checkboxes">
+                        {(field.options || []).map((option) => (
+                          <label key={option}>
+                            <input
+                              type="checkbox"
+                              checked={(Array.isArray(value) ? value : []).includes(option)}
+                              onChange={(event) => {
+                                const selected = Array.isArray(value) ? value : [];
+                                updateCustomValue(event.target.checked
+                                  ? [...selected, option]
+                                  : selected.filter((item) => item !== option));
+                              }}
+                            />
+                            {option}
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <select
+                        className="input-field"
+                        value={Array.isArray(value) ? (value[0] || '') : value}
+                        required={field.required}
+                        onChange={(event) => updateCustomValue(event.target.value)}
+                      >
+                        <option value="">Select {field.label}</option>
+                        {(field.options || []).map((option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
+                    )
+                  ) : field.type === 'textarea' ? (
+                    <textarea
+                      className="input-field"
+                      value={value}
+                      required={field.required}
+                      onChange={(event) => updateCustomValue(event.target.value)}
+                    />
+                  ) : field.type === 'checkbox' ? (
+                    <input
+                      type="checkbox"
+                      checked={Boolean(value)}
+                      onChange={(event) => updateCustomValue(event.target.checked)}
+                    />
+                  ) : (
+                    <input
+                      type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+                      className="input-field"
+                      value={value}
+                      required={field.required}
+                      onChange={(event) => updateCustomValue(event.target.value)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+
+            {isFieldEnabled('is_visitor') && (
             <div className="form-group full-width">
               <label>
                 <input
@@ -338,7 +469,9 @@ const MemberFormModal = ({
                 Is Visitor
               </label>
             </div>
+            )}
 
+            {isFieldEnabled('baptised') && (
             <div className="form-group half-width">
               <label>
                 <input
@@ -356,8 +489,9 @@ const MemberFormModal = ({
                 Baptised
               </label>
             </div>
+            )}
 
-            {formData.baptised && (
+            {isFieldEnabled('confirmed') && formData.baptised && (
               <div className="form-group half-width">
                 <label>
                   <input

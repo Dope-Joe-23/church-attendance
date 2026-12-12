@@ -184,6 +184,7 @@ class Member(models.Model):
     engagement_score = models.IntegerField(default=100)  # 0-100 scale
     last_contact_date = models.DateField(null=True, blank=True)
     pastoral_notes = models.TextField(blank=True, null=True)
+    custom_data = models.JSONField(default=dict, blank=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

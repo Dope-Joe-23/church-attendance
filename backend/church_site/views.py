@@ -33,6 +33,23 @@ class ChurchSiteImageUploadSerializer(StrictSerializer):
 def normalize_site_content(content):
     normalized = default_site_content()
     normalized.update(content or {})
+    defaults = default_site_content()['member_form_config']
+    member_form_config = normalized.get('member_form_config') or {}
+    normalized['member_form_config'] = {
+        **defaults,
+        **member_form_config,
+        'enabled_fields': member_form_config.get('enabled_fields', defaults['enabled_fields']),
+        'required_fields': member_form_config.get('required_fields', defaults['required_fields']),
+        'selection_modes': {
+            **defaults['selection_modes'],
+            **(member_form_config.get('selection_modes') or {}),
+        },
+        'options': {
+            **defaults['options'],
+            **(member_form_config.get('options') or {}),
+        },
+        'custom_fields': member_form_config.get('custom_fields', []),
+    }
     normalized['programs'] = [
         {'image_url': '', **program}
         for program in normalized.get('programs', [])

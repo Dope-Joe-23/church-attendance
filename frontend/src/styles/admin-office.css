@@ -1,0 +1,49 @@
+.admin-office {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+}
+
+.admin-office-layout {
+  margin-top: 1rem;
+}
+
+.admin-office-sections {
+  min-width: 235px;
+}
+
+.admin-office-panel {
+  overflow: hidden;
+}
+
+.admin-office-panel > .card,
+.admin-office-panel > .invitation-manager,
+.admin-office-panel > .member-form-settings {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.admin-office-panel > .member-form-settings {
+  padding: 0;
+}
+
+.admin-office-panel > .invitation-manager {
+  padding: 0;
+}
+
+.admin-office-panel > .card.member-form-settings,
+.admin-office-panel > .card.admin-checkin-settings {
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .admin-office-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-office-sections {
+    min-width: 0;
+  }
+}

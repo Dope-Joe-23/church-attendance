@@ -1014,33 +1014,43 @@ class PublicMemberRegistrationView(APIView):
         import re
         import logging
         logger = logging.getLogger(__name__)
+        from church_site.views import get_site_content, normalize_site_content
         
         data = request.data.copy()
+        published = normalize_site_content(get_site_content().published_content)
+        form_config = published['member_form_config']
         
         # Required fields
         full_name = data.get('full_name', '').strip()
         phone = data.get('phone', '').strip()
         
-        if not full_name:
+        required_fields = form_config.get('required_fields', ['full_name', 'phone'])
+        enabled_fields = form_config.get('enabled_fields', [])
+
+        if not full_name and 'full_name' in required_fields:
             return Response(
                 {'error': 'Full name is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
         if not phone:
-            return Response(
-                {'error': 'Phone number is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            if 'phone' in form_config.get('required_fields', ['phone']):
+                return Response(
+                    {'error': 'Phone number is required'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
         
         # Validate phone: must be exactly 10 digits
-        digits_only = re.sub(r'\D', '', phone)
-        if len(digits_only) != 10:
-            return Response(
-                {'error': f'Phone number must be exactly 10 digits. You entered {len(digits_only)} digit(s).'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        data['phone'] = digits_only
+        if phone:
+            digits_only = re.sub(r'\D', '', phone)
+            if len(digits_only) != 10:
+                return Response(
+                    {'error': f'Phone number must be exactly 10 digits. You entered {len(digits_only)} digit(s).'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            data['phone'] = digits_only
+        else:
+            data['phone'] = ''
         
         # Validate email if provided: must be Gmail
         email = data.get('email', '').strip().lower() if data.get('email') else ''
@@ -1064,22 +1074,69 @@ class PublicMemberRegistrationView(APIView):
         data['is_visitor'] = False
         
         # Validate and clean optional fields
-        allowed_departments = [c[0] for c in Member.DEPARTMENT_CHOICES]
-        allowed_classes = [c[0] for c in Member.CLASS_CHOICES]
-        allowed_committees = [c[0] for c in Member.COMMITTEE_CHOICES]
-        allowed_sex = [c[0] for c in Member.SEX_CHOICES]
-        allowed_marital = [c[0] for c in Member.MARITAL_STATUS]
+        dynamic_options = form_config.get('options') or {}
+        custom_data = data.get('custom_data')
+        if not isinstance(custom_data, dict):
+            custom_data = {}
+        for custom_field in form_config.get('custom_fields', []):
+            if custom_field.get('enabled', True) and custom_field.get('required'):
+                value = custom_data.get(custom_field.get('key'))
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    return Response(
+                        {'error': f"{custom_field.get('label', 'Custom field')} is required"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+        data['custom_data'] = custom_data
+
+        if enabled_fields:
+            for standard_field in (
+                'date_of_birth', 'sex', 'phone', 'email', 'place_of_residence',
+                'profession', 'department', 'class_name', 'committee',
+                'marital_status', 'baptised', 'confirmed',
+            ):
+                if standard_field not in enabled_fields:
+                    data.pop(standard_field, None)
+        allowed_departments = (
+            [item['value'] for item in dynamic_options.get('department', [])]
+            or [item[0] for item in Member.DEPARTMENT_CHOICES]
+        )
+        allowed_classes = (
+            [item['value'] for item in dynamic_options.get('class_name', [])]
+            or [item[0] for item in Member.CLASS_CHOICES]
+        )
+        allowed_committees = (
+            [item['value'] for item in dynamic_options.get('committee', [])]
+            or [item[0] for item in Member.COMMITTEE_CHOICES]
+        )
+        allowed_sex = (
+            [item['value'] for item in dynamic_options.get('sex', [])]
+            or [item[0] for item in Member.SEX_CHOICES]
+        )
+        allowed_marital = (
+            [item['value'] for item in dynamic_options.get('marital_status', [])]
+            or [item[0] for item in Member.MARITAL_STATUS]
+        )
+
+        for choice_field in ('department', 'class_name', 'committee', 'sex', 'marital_status'):
+            value = data.get(choice_field)
+            if isinstance(value, list):
+                data[choice_field] = ','.join(str(item) for item in value)
         
-        if data.get('department') and data['department'] not in allowed_departments:
-            data['department'] = ''
-        if data.get('class_name') and data['class_name'] not in allowed_classes:
-            data['class_name'] = ''
-        if data.get('committee') and data['committee'] not in allowed_committees:
-            data['committee'] = ''
-        if data.get('sex') and data['sex'] not in allowed_sex:
-            data['sex'] = ''
-        if data.get('marital_status') and data['marital_status'] not in allowed_marital:
-            data['marital_status'] = ''
+        choice_allowed = {
+            'department': allowed_departments,
+            'class_name': allowed_classes,
+            'committee': allowed_committees,
+            'sex': allowed_sex,
+            'marital_status': allowed_marital,
+        }
+        for choice_field, allowed_values in choice_allowed.items():
+            value = data.get(choice_field)
+            if not value:
+                continue
+            values = [item.strip() for item in str(value).split(',') if item.strip()]
+            data[choice_field] = ','.join(
+                item for item in values if item in allowed_values
+            )
         
         try:
             member = Member.objects.create(**data)

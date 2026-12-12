@@ -11,6 +11,7 @@ export const ChurchIdentityProvider = ({ children }) => {
     logo_url: '',
     primary_color: '#24106a',
     accent_color: '#f3c316',
+    member_form_config: null,
   });
 
   const refreshIdentity = useCallback(async () => {
@@ -23,6 +24,7 @@ export const ChurchIdentityProvider = ({ children }) => {
         logo_url: content.logo_url || '',
         primary_color: content.primary_color || '#24106a',
         accent_color: content.accent_color || '#f3c316',
+        member_form_config: content.member_form_config || null,
       });
     } catch (error) {
       console.error('Unable to load church identity:', error);

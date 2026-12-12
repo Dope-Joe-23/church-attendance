@@ -54,6 +54,7 @@ const Scanner = () => {
     is_visitor: false,
     baptised: false,
     confirmed: false,
+    custom_data: {},
   });
 
   useEffect(() => {
@@ -144,13 +145,14 @@ const Scanner = () => {
       email: member.email || '',
       place_of_residence: member.place_of_residence || '',
       profession: member.profession || '',
-      department: member.department || '',
-      class_name: member.class_name || '',
-      committee: member.committee || '',
-      marital_status: member.marital_status || '',
+      department: member.department ? member.department.split(',').filter(Boolean) : [],
+      class_name: member.class_name ? member.class_name.split(',').filter(Boolean) : [],
+      committee: member.committee ? member.committee.split(',').filter(Boolean) : [],
+      marital_status: member.marital_status ? member.marital_status.split(',').filter(Boolean) : [],
       is_visitor: member.is_visitor || false,
       baptised: member.baptised || false,
       confirmed: member.confirmed || false,
+      custom_data: member.custom_data || {},
     });
     setEditingId(member.id);
     setFormError(null);
@@ -184,6 +186,7 @@ const Scanner = () => {
       is_visitor: false,
       baptised: false,
       confirmed: false,
+      custom_data: {},
     });
     setEditingId(null);
     setFormError(null);
@@ -210,13 +213,14 @@ const Scanner = () => {
       email: formData.email.trim() || null,
       place_of_residence: formData.place_of_residence?.trim() || null,
       profession: formData.profession?.trim() || null,
-      department: formData.department || null,
-      class_name: formData.class_name || null,
-      committee: formData.committee || null,
-      marital_status: formData.marital_status || null,
+      department: Array.isArray(formData.department) ? formData.department.join(',') : formData.department || null,
+      class_name: Array.isArray(formData.class_name) ? formData.class_name.join(',') : formData.class_name || null,
+      committee: Array.isArray(formData.committee) ? formData.committee.join(',') : formData.committee || null,
+      marital_status: Array.isArray(formData.marital_status) ? formData.marital_status.join(',') : formData.marital_status || null,
       is_visitor: formData.is_visitor,
       baptised: formData.baptised,
       confirmed: formData.confirmed,
+      custom_data: formData.custom_data || {},
     };
 
     setIsSubmittingForm(true);

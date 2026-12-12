@@ -72,10 +72,15 @@ const initialForm = {
   marital_status: '',
   baptised: false,
   confirmed: false,
+  custom_data: {},
 };
 
 const PublicRegister = () => {
-  const { logo, churchName, location } = useChurchIdentity();
+  const { logo, churchName, location, member_form_config: memberFormConfig } = useChurchIdentity();
+  const config = memberFormConfig || {};
+  const options = config.options || {};
+  const selectionModes = config.selection_modes || {};
+  const customFields = (config.custom_fields || []).filter((field) => field.enabled !== false);
   const [formData, setFormData] = useState(initialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -374,17 +379,26 @@ const PublicRegister = () => {
               </div>
               <div className="register-field">
                 <label htmlFor="reg-sex">Sex</label>
-                <select
-                  id="reg-sex"
-                  value={formData.sex}
-                  onChange={handleChange('sex')}
-                  className="input-field"
-                >
-                  <option value="">Select Sex</option>
-                  {SEX_CHOICES.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </select>
+                {(selectionModes.sex || 'single') === 'multiple' ? (
+                  <div className="choice-checkboxes">
+                    {(options.sex?.length ? options.sex : SEX_CHOICES).map((s) => (
+                      <label key={s.value}>
+                        <input type="checkbox" checked={(formData.sex || []).includes(s.value)} onChange={(event) => {
+                          const selected = Array.isArray(formData.sex) ? formData.sex : [];
+                          setFormData((prev) => ({ ...prev, sex: event.target.checked ? [...selected, s.value] : selected.filter((value) => value !== s.value) }));
+                        }} />
+                        {s.label}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <select id="reg-sex" value={Array.isArray(formData.sex) ? (formData.sex[0] || '') : formData.sex} onChange={handleChange('sex')} className="input-field">
+                    <option value="">Select Sex</option>
+                    {(options.sex?.length ? options.sex : SEX_CHOICES).map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
 
@@ -418,31 +432,43 @@ const PublicRegister = () => {
             <div className="register-row">
               <div className="register-field">
                 <label htmlFor="reg-dept">Department</label>
-                <select
-                  id="reg-dept"
-                  value={formData.department}
-                  onChange={handleChange('department')}
-                  className="input-field"
-                >
-                  <option value="">Select Department</option>
-                  {DEPARTMENT_CHOICES.map((d) => (
-                    <option key={d.value} value={d.value}>{d.label}</option>
-                  ))}
-                </select>
+                {(selectionModes.department || 'single') === 'multiple' ? (
+                  <div className="choice-checkboxes">
+                    {(options.department?.length ? options.department : DEPARTMENT_CHOICES).map((d) => (
+                      <label key={d.value}><input type="checkbox" checked={(formData.department || []).includes(d.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.department) ? formData.department : [];
+                        setFormData((prev) => ({ ...prev, department: event.target.checked ? [...selected, d.value] : selected.filter((value) => value !== d.value) }));
+                      }} />{d.label}</label>
+                    ))}
+                  </div>
+                ) : (
+                  <select id="reg-dept" value={Array.isArray(formData.department) ? (formData.department[0] || '') : formData.department} onChange={handleChange('department')} className="input-field">
+                    <option value="">Select Department</option>
+                    {(options.department?.length ? options.department : DEPARTMENT_CHOICES).map((d) => (
+                      <option key={d.value} value={d.value}>{d.label}</option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div className="register-field">
                 <label htmlFor="reg-class">Class</label>
-                <select
-                  id="reg-class"
-                  value={formData.class_name}
-                  onChange={handleChange('class_name')}
-                  className="input-field"
-                >
-                  <option value="">Select Class</option>
-                  {CLASS_CHOICES.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
+                {(selectionModes.class_name || 'single') === 'multiple' ? (
+                  <div className="choice-checkboxes">
+                    {(options.class_name?.length ? options.class_name : CLASS_CHOICES).map((c) => (
+                      <label key={c.value}><input type="checkbox" checked={(formData.class_name || []).includes(c.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.class_name) ? formData.class_name : [];
+                        setFormData((prev) => ({ ...prev, class_name: event.target.checked ? [...selected, c.value] : selected.filter((value) => value !== c.value) }));
+                      }} />{c.label}</label>
+                    ))}
+                  </div>
+                ) : (
+                  <select id="reg-class" value={Array.isArray(formData.class_name) ? (formData.class_name[0] || '') : formData.class_name} onChange={handleChange('class_name')} className="input-field">
+                    <option value="">Select Class</option>
+                    {(options.class_name?.length ? options.class_name : CLASS_CHOICES).map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
 
@@ -450,33 +476,116 @@ const PublicRegister = () => {
             <div className="register-row">
               <div className="register-field">
                 <label htmlFor="reg-committee">Committee</label>
-                <select
-                  id="reg-committee"
-                  value={formData.committee}
-                  onChange={handleChange('committee')}
-                  className="input-field"
-                >
-                  <option value="">Select Committee</option>
-                  {COMMITTEE_CHOICES.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
+                {(selectionModes.committee || 'multiple') === 'multiple' ? (
+                  <div className="choice-checkboxes">
+                    {(options.committee?.length ? options.committee : COMMITTEE_CHOICES).map((c) => (
+                      <label key={c.value}><input type="checkbox" checked={(formData.committee || []).includes(c.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.committee) ? formData.committee : [];
+                        setFormData((prev) => ({ ...prev, committee: event.target.checked ? [...selected, c.value] : selected.filter((value) => value !== c.value) }));
+                      }} />{c.label}</label>
+                    ))}
+                  </div>
+                ) : (
+                  <select id="reg-committee" value={Array.isArray(formData.committee) ? (formData.committee[0] || '') : formData.committee} onChange={handleChange('committee')} className="input-field">
+                    <option value="">Select Committee</option>
+                    {(options.committee?.length ? options.committee : COMMITTEE_CHOICES).map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div className="register-field">
                 <label htmlFor="reg-marital">Marital Status</label>
-                <select
-                  id="reg-marital"
-                  value={formData.marital_status}
-                  onChange={handleChange('marital_status')}
-                  className="input-field"
-                >
-                  <option value="">Select Status</option>
-                  {MARITAL_STATUS_CHOICES.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </select>
+                {(selectionModes.marital_status || 'single') === 'multiple' ? (
+                  <div className="choice-checkboxes">
+                    {(options.marital_status?.length ? options.marital_status : MARITAL_STATUS_CHOICES).map((s) => (
+                      <label key={s.value}><input type="checkbox" checked={(formData.marital_status || []).includes(s.value)} onChange={(event) => {
+                        const selected = Array.isArray(formData.marital_status) ? formData.marital_status : [];
+                        setFormData((prev) => ({ ...prev, marital_status: event.target.checked ? [...selected, s.value] : selected.filter((value) => value !== s.value) }));
+                      }} />{s.label}</label>
+                    ))}
+                  </div>
+                ) : (
+                  <select id="reg-marital" value={Array.isArray(formData.marital_status) ? (formData.marital_status[0] || '') : formData.marital_status} onChange={handleChange('marital_status')} className="input-field">
+                    <option value="">Select Status</option>
+                    {(options.marital_status?.length ? options.marital_status : MARITAL_STATUS_CHOICES).map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
+
+            {customFields.length > 0 && (
+              <div className="register-row">
+                {customFields.map((field) => {
+                  const value = formData.custom_data?.[field.key] ?? '';
+                  const updateValue = (nextValue) => setFormData((prev) => ({
+                    ...prev,
+                    custom_data: { ...(prev.custom_data || {}), [field.key]: nextValue },
+                  }));
+                  return (
+                    <div className="register-field" key={field.key}>
+                      <label>{field.label}{field.required ? ' *' : ''}</label>
+                      {field.type === 'select' ? (
+                        field.selection_mode === 'multiple' ? (
+                          <div className="choice-checkboxes">
+                            {(field.options || []).map((option) => (
+                              <label key={option}>
+                                <input
+                                  type="checkbox"
+                                  checked={(Array.isArray(value) ? value : []).includes(option)}
+                                  onChange={(event) => {
+                                    const selected = Array.isArray(value) ? value : [];
+                                    updateValue(event.target.checked
+                                      ? [...selected, option]
+                                      : selected.filter((item) => item !== option));
+                                  }}
+                                />
+                                {option}
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <select
+                            className="input-field"
+                            value={Array.isArray(value) ? (value[0] || '') : value}
+                            required={field.required}
+                            onChange={(event) => updateValue(event.target.value)}
+                          >
+                            <option value="">Select {field.label}</option>
+                            {(field.options || []).map((option) => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
+                          </select>
+                        )
+                      ) : field.type === 'textarea' ? (
+                        <textarea
+                          className="input-field"
+                          value={value}
+                          required={field.required}
+                          onChange={(event) => updateValue(event.target.value)}
+                        />
+                      ) : field.type === 'checkbox' ? (
+                        <input
+                          type="checkbox"
+                          checked={Boolean(value)}
+                          onChange={(event) => updateValue(event.target.checked)}
+                        />
+                      ) : (
+                        <input
+                          type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+                          className="input-field"
+                          value={value}
+                          required={field.required}
+                          onChange={(event) => updateValue(event.target.value)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Row 7: Checkboxes side by side */}
             <div className="register-row register-row-checkboxes">

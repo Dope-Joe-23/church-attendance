@@ -88,3 +88,4 @@ class ChurchSiteContentSerializer(StrictSerializer):
     youtube_url = SafeURLField(max_length=500, allow_blank=True)
     primary_color = serializers.RegexField(r'^#[0-9a-fA-F]{6}$')
     accent_color = serializers.RegexField(r'^#[0-9a-fA-F]{6}$')
+    member_form_config = serializers.JSONField(required=False, default=dict)

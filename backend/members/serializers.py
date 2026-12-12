@@ -15,6 +15,11 @@ from .models import (
 class MemberSerializer(serializers.ModelSerializer):
     # Override qr_code_image to return base64 data (or URL if data unavailable)
     qr_code_image = serializers.SerializerMethodField()
+    department = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    class_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    committee = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    sex = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    marital_status = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     
     class Meta:
         model = Member
@@ -35,6 +40,7 @@ class MemberSerializer(serializers.ModelSerializer):
             'is_visitor',
             'baptised',
             'confirmed',
+            'custom_data',
             'qr_code_image',
             'qr_code_data',
             'consecutive_absences',
@@ -127,6 +133,11 @@ class MemberListSerializer(serializers.ModelSerializer):
     Returns qr_code_data as a data URI for display. Falls back to
     file URL if base64 data is unavailable."""
     qr_code_image = serializers.SerializerMethodField()
+    department = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    class_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    committee = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    sex = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    marital_status = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     
     class Meta:
         model = Member
@@ -147,6 +158,7 @@ class MemberListSerializer(serializers.ModelSerializer):
             'is_visitor',
             'baptised',
             'confirmed',
+            'custom_data',
             'qr_code_image',
             'consecutive_absences',
             'last_attendance_date',
@@ -236,6 +248,11 @@ class MemberDetailSerializer(serializers.ModelSerializer):
     attendance_history = serializers.SerializerMethodField()
     # Override qr_code_image to return base64 data (or URL if data unavailable)
     qr_code_image = serializers.SerializerMethodField()
+    department = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    class_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    committee = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    sex = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    marital_status = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     
     class Meta:
         model = Member
@@ -244,6 +261,7 @@ class MemberDetailSerializer(serializers.ModelSerializer):
             'phone', 'email', 'place_of_residence', 'profession',
             'department', 'class_name', 'committee', 'marital_status',
             'is_visitor', 'baptised', 'confirmed', 'qr_code_image',
+            'custom_data',
             'consecutive_absences', 'last_attendance_date', 'attendance_status',
             'engagement_score', 'last_contact_date', 'current_absenteeism_ratio',
             'pastoral_notes', 'created_at', 'updated_at',
