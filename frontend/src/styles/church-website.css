@@ -118,8 +118,8 @@
   overflow: hidden;
   padding: clamp(4rem, 8vw, 7.5rem) clamp(1.25rem, 9vw, 9rem);
   background:
-    radial-gradient(ellipse at 86% 16%, rgba(243, 195, 22, 0.27), transparent 31%),
-    linear-gradient(118deg, #130847 0%, var(--site-primary) 60%, #382684 100%);
+    radial-gradient(ellipse at 86% 16%, rgba(243, 195, 22, 0.14), transparent 31%),
+    linear-gradient(118deg, rgba(19, 8, 71, 0.88) 0%, color-mix(in srgb, var(--site-primary) 86%, transparent) 60%, rgba(56, 38, 132, 0.55) 100%);
   color: white;
 }
 
@@ -135,7 +135,7 @@
 }
 
 .church-site-hero-image.active {
-  opacity: 0.32;
+  opacity: 0.72;
   transform: scale(1);
 }
 
@@ -147,7 +147,8 @@
 .church-site-hero::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(16, 7, 57, 0.94) 0%, rgba(26, 13, 82, 0.78) 58%, rgba(29, 15, 80, 0.18) 100%);
+  background:
+    linear-gradient(90deg, rgba(16, 7, 57, 0.72) 0%, rgba(26, 13, 82, 0.46) 58%, rgba(29, 15, 80, 0.08) 100%);
   content: '';
 }
 
