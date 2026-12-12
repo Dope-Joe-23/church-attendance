@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import apiClient from '../services/apiClient';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import '../styles/components.css';
 
@@ -75,6 +75,7 @@ const initialForm = {
 };
 
 const PublicRegister = () => {
+  const { logo, churchName, location } = useChurchIdentity();
   const [formData, setFormData] = useState(initialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -242,7 +243,7 @@ const PublicRegister = () => {
       <div className="public-register-page">
         <div className="register-card">
           <div className="register-card-header success-header">
-            <span className="church-badge"><img src={wisLogo} alt="WIS" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> WIS Sunyani</span>
+            <span className="church-badge"><img src={logo} alt="" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {churchName}</span>
             <div className="success-checkmark">✅</div>
             <h1>Welcome, {memberName}!</h1>
             <p>You have been successfully registered</p>
@@ -284,7 +285,7 @@ const PublicRegister = () => {
             </button>
           </div>
           <div className="register-card-footer">
-            <p>Wesleyan International Society — Sunyani</p>
+            <p>{churchName}{location ? ` — ${location}` : ''}</p>
           </div>
         </div>
       </div>
@@ -295,7 +296,7 @@ const PublicRegister = () => {
     <div className="public-register-page">
       <div className="register-card">
         <div className="register-card-header">
-              <span className="church-badge"><img src={wisLogo} alt="WIS" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> WIS Sunyani</span>
+              <span className="church-badge"><img src={logo} alt="" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {churchName}</span>
               <h1>Member Registration</h1>
           <p>Fill in your details to join the church database</p>
         </div>
@@ -516,7 +517,7 @@ const PublicRegister = () => {
         </div>
 
         <div className="register-card-footer">
-          <p>Wesleyan International Society — Sunyani</p>
+          <p>{churchName}{location ? ` — ${location}` : ''}</p>
         </div>
       </div>
     </div>

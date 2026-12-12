@@ -14,10 +14,11 @@ import {
   MdAdminPanelSettings,
   MdPublic,
 } from 'react-icons/md';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/sidebar.css';
 
 const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) => {
+  const { logo, churchName } = useChurchIdentity();
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -123,7 +124,7 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
       {/* Top Navbar - visible on mobile/tablet */}
       <div className="top-navbar">
         <div className="navbar-logo">
-          <img className="navbar-logo-img" src={wisLogo} alt="Wesleyan International Society logo" />
+          <img className="navbar-logo-img" src={logo} alt={`${churchName} logo`} />
           <span className="navbar-page-name">{getPageName()}</span>
         </div>
         <button
@@ -156,9 +157,9 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
       >
         {/* Logo Section */}
         <div className="sidebar-logo">
-          <img className="sidebar-logo-img" src={wisLogo} alt="Wesleyan International Society logo" />
+          <img className="sidebar-logo-img" src={logo} alt={`${churchName} logo`} />
           <div className="sidebar-brand-text">
-            <h1 className="logo-text">WIS Sunyani</h1>
+            <h1 className="logo-text">{churchName}</h1>
             <p>Attendance System</p>
           </div>
           <button

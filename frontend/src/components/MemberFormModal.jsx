@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/components.css';
 
 const DEPARTMENT_CHOICES = [
@@ -66,6 +67,7 @@ const MemberFormModal = ({
   error,
   isSubmitting = false,
 }) => {
+  const { churchName, location } = useChurchIdentity();
   const [fieldErrors, setFieldErrors] = useState({});
 
   // Validate phone: exactly 10 digits
@@ -422,7 +424,7 @@ const MemberFormModal = ({
                         </head>
                         <body>
                           <h2>Scan to Register</h2>
-                          <p class="subtitle">Wesleyan International Society — Sunyani</p>
+                          <p class="subtitle">${churchName}${location ? ` — ${location}` : ''}</p>
                           <img src="${qrUrl}" alt="Registration QR Code" onload="setTimeout(()=>window.print(), 500)" />
                           <p class="footer">Scan this code with your phone camera to register as a member</p>
                         </body>

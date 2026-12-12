@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/pages.css';
 
 const Login = ({ onLoginSuccess }) => {
+  const { logo, churchName, location } = useChurchIdentity();
   const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true); // Toggle between login and register
   const [formData, setFormData] = useState({
@@ -98,8 +99,8 @@ const Login = ({ onLoginSuccess }) => {
     <div className="login-container">
       <div className="login-card">
         <div className="login-header">
-          <img className="login-logo" src={wisLogo} alt="Wesleyan International Society logo" />
-          <h1>WIS Sunyani</h1>
+          <img className="login-logo" src={logo} alt={`${churchName} logo`} />
+          <h1>{churchName}</h1>
           <p>{isLogin ? 'Admin Login' : 'User Registration'}</p>
         </div>
 
@@ -250,7 +251,7 @@ const Login = ({ onLoginSuccess }) => {
         </form>
 
         <div className="login-footer">
-          <p>© 2026 Wesleyan International Society Sunyani</p>
+          <p>© 2026 {churchName}{location ? ` — ${location}` : ''}</p>
           <p>{isLogin ? 'For admin access, please use your assigned credentials' : 'Create an account to access the system'}</p>
         </div>
       </div>

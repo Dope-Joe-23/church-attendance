@@ -9,15 +9,16 @@ import {
   MdPhone,
 } from 'react-icons/md';
 import { Link } from 'react-router-dom';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import { churchSiteApi } from '../services/churchSiteApi';
 import LoadingSpinner from '../components/LoadingSpinner';
 import '../styles/church-website.css';
 
 const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
+  const { logo: publishedLogo } = useChurchIdentity();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const siteRef = useRef(null);
-  const logo = content.logo_url || wisLogo;
+  const logo = content.logo_url || publishedLogo;
   const hasShop = content.shop_url || content.shop_items.length > 0;
   const galleryItems = content.gallery_items || [];
   const navItems = [
@@ -68,7 +69,7 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
 
       <header className="church-site-header">
         <Link className="church-site-brand" to="/" aria-label={`${content.church_name} home`}>
-          <img src={logo} alt="" onError={(event) => { event.currentTarget.src = wisLogo; }} />
+          <img src={logo} alt="" onError={(event) => { event.currentTarget.src = publishedLogo; }} />
           <span>
             <strong>{content.church_name}</strong>
             <small>{content.location}</small>

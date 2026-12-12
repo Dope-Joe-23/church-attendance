@@ -2,6 +2,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { LoadingSpinner, PageHeading } from '../components';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import {
   MdArrowForward,
   MdAssessment,
@@ -15,6 +16,7 @@ import {
 import '../styles/pages.css';
 
 const Home = () => {
+  const { churchName } = useChurchIdentity();
   const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalMembers: 0,
@@ -120,7 +122,7 @@ const Home = () => {
     <div className="dashboard-page">
       <div className="dashboard-container">
         <PageHeading
-          eyebrow="WIS Sunyani · Admin"
+          eyebrow={`${churchName} · Admin`}
           title="Dashboard"
           description="A clear overview of your church community and weekly operations."
           icon={MdDashboard}

@@ -3,10 +3,13 @@ import InvitationCodeManager from '../components/InvitationCodeManager';
 import CareMessageSettings from '../components/CareMessageSettings';
 import CheckinSecuritySettings from '../components/CheckinSecuritySettings';
 import { PageHeading } from '../components';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/pages.css';
 
-const ChurchLogo = () => <img src={wisLogo} alt="" className="admin-page-heading-logo" />;
+const ChurchLogo = () => {
+  const { logo } = useChurchIdentity();
+  return <img src={logo} alt="" className="admin-page-heading-logo" />;
+};
 
 const InvitationCodesPage = () => {
   return (

@@ -63,6 +63,26 @@
   animation: church-loader-spin-reverse 1.8s linear infinite;
 }
 
+.church-loader-orbit {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  animation: church-loader-spin 2.2s linear infinite;
+}
+
+.church-loader-orbit > span {
+  position: absolute;
+  top: 50%;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--brand-accent, var(--brand-yellow, #f3c316));
+  box-shadow: 0 2px 8px rgb(36 16 106 / 28%);
+  transform: translateY(-50%);
+}
+
 .church-loader-logo {
   display: grid;
   width: 46px;
@@ -142,6 +162,7 @@
 @media (prefers-reduced-motion: reduce) {
   .church-loader-ring-outer,
   .church-loader-ring-inner,
+  .church-loader-orbit,
   .church-loader-logo,
   .button-spinner,
   .spinner-icon-btn {

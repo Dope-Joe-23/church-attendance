@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import authService from '../services/authService';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/components.css';
 
 const Navigation = ({ isAuthenticated, onLogout }) => {
+  const { logo, churchName } = useChurchIdentity();
   const location = useLocation();
   const navigate = useNavigate();
   const [alertCount, setAlertCount] = useState(0);
@@ -50,8 +51,8 @@ const Navigation = ({ isAuthenticated, onLogout }) => {
       <div className="navbar-container">
         <div className="navbar-logo">
           <div className="logo-wrapper">
-            <img className="brand-logo-img" src={wisLogo} alt="Wesleyan International Society logo" />
-            <h1 className="logo-text">WIS Sunyani</h1>
+            <img className="brand-logo-img" src={logo} alt={`${churchName} logo`} />
+            <h1 className="logo-text">{churchName}</h1>
           </div>
         </div>
         <ul className="nav-menu">

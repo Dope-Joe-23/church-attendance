@@ -4,7 +4,7 @@ import jsQR from 'jsqr';
 import { publicCheckinApi } from '../services/api';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import LoadingSpinner from '../components/LoadingSpinner';
-import wisLogo from '../assets/wis_logo.jpg';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/checkin.css';
 
 const formatDate = (date) => {
@@ -50,6 +50,7 @@ const getDeviceLocation = () => new Promise((resolve, reject) => {
 });
 
 const PublicCheckIn = () => {
+  const { logo, churchName, location } = useChurchIdentity();
   const { token } = useParams();
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -266,7 +267,7 @@ const PublicCheckIn = () => {
     <div className="public-checkin-page">
       <div className="checkin-card">
         <div className="checkin-card-header">
-          <span className="church-badge"><img src={wisLogo} alt="WIS" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {info?.church_name || 'Church'}</span>
+          <span className="church-badge"><img src={logo} alt="" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {churchName}</span>
           <h1>Self Check-In</h1>
           <p>Find your profile, then scan the church verification QR</p>
         </div>
@@ -465,7 +466,7 @@ const PublicCheckIn = () => {
         </div>
 
         <div className="checkin-card-footer">
-          <p>Wesleyan International Society — Sunyani</p>
+          <p>{churchName}{location ? ` — ${location}` : ''}</p>
         </div>
       </div>
     </div>

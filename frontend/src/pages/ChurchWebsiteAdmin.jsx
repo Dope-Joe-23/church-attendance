@@ -13,6 +13,7 @@ import { ChurchSiteView } from './ChurchWebsite';
 import { churchSiteApi } from '../services/churchSiteApi';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/church-website-admin.css';
 
 const editorSections = [
@@ -237,6 +238,7 @@ const WebsiteField = ({ field, value, onChange, onUpload }) => {
 };
 
 const ChurchWebsiteAdmin = () => {
+  const { refreshIdentity } = useChurchIdentity();
   const [draft, setDraft] = useState(null);
   const [activeSection, setActiveSection] = useState('identity');
   const [isPreviewing, setIsPreviewing] = useState(false);
@@ -329,6 +331,7 @@ const ChurchWebsiteAdmin = () => {
       setSavedSnapshot(JSON.stringify(saved.draft));
       const published = await churchSiteApi.publish();
       setPublishedAt(published.published_at);
+      await refreshIdentity();
       setStatusMessage('Your church website is now live.');
     } catch (error) {
       console.error('Unable to publish church website:', error);
