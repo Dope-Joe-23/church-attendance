@@ -58,6 +58,12 @@ class ChurchSiteContentSerializer(StrictSerializer):
     hero_title = serializers.CharField(max_length=180)
     hero_body = serializers.CharField(max_length=1200, allow_blank=True)
     hero_image_url = SafeURLField(max_length=1000, allow_blank=True)
+    hero_slides = serializers.ListField(
+        child=SafeURLField(max_length=1000, allow_blank=True),
+        max_length=12,
+        required=False,
+        default=list,
+    )
     history_image_url = SafeURLField(max_length=1000, allow_blank=True, required=False, default='')
     history = serializers.CharField(max_length=6000, allow_blank=True)
     statement_of_faith = serializers.CharField(max_length=6000, allow_blank=True)

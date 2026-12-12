@@ -9,6 +9,7 @@ DEFAULT_SITE_CONTENT = {
     'hero_title': 'A community rooted in faith and growing together.',
     'hero_body': 'Join us for worship, fellowship, and service as we care for our community and grow together.',
     'hero_image_url': '',
+    'hero_slides': [],
     'history_image_url': '',
     'history': (
         'Wesleyan International Society, Sunyani is a community of faith serving '

@@ -49,6 +49,7 @@ const fieldGroups = {
     { name: 'hero_title', label: 'Welcome headline', required: true },
     { name: 'hero_body', label: 'Welcome message', type: 'textarea', rows: 4 },
     { name: 'hero_image_url', label: 'Hero background image', type: 'image', hint: 'Upload a JPEG, PNG, or WebP image, or paste a public image URL.' },
+    { name: 'hero_slides', label: 'Hero slideshow images', type: 'image-list', hint: 'Add two or more images to rotate automatically in the hero section.' },
   ],
   story: [
     { name: 'history_image_url', label: 'Our story image', type: 'image', hint: 'Optional photo displayed beside your church history.' },
@@ -169,6 +170,74 @@ const WebsiteField = ({ field, value, onChange, onUpload }) => {
       setIsUploading(false);
     }
   };
+
+  if (field.type === 'image-list') {
+    const slides = Array.isArray(value) ? value : [];
+    const uploadSlide = async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        setUploadError('Images must be 10 MB or smaller.');
+        return;
+      }
+      setIsUploading(true);
+      setUploadError('');
+      setUploadWarning('');
+      try {
+        const uploaded = await onUpload(file);
+        onChange([...slides, uploaded.url]);
+        setUploadWarning(uploaded.warning || '');
+      } catch (error) {
+        console.error('Unable to upload hero slideshow image:', error);
+        setUploadError(getErrorMessage(error));
+      } finally {
+        setIsUploading(false);
+      }
+    };
+
+    return (
+      <div className="website-editor-field website-editor-image-list-field">
+        <span>{field.label}</span>
+        <div className="website-editor-image-list">
+          {slides.map((slideUrl, index) => (
+            <div className="website-editor-image-list-item" key={`${slideUrl}-${index}`}>
+              <img src={slideUrl} alt={`Hero slide ${index + 1}`} />
+              <input
+                type="url"
+                aria-label={`Hero slide ${index + 1} URL`}
+                value={slideUrl}
+                onChange={(event) => onChange(
+                  slides.map((url, slideIndex) => (slideIndex === index ? event.target.value : url)),
+                )}
+              />
+              <button
+                type="button"
+                className="website-editor-remove"
+                onClick={() => onChange(slides.filter((_, slideIndex) => slideIndex !== index))}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+        {slides.length < 12 && (
+          <label className="website-editor-upload-button">
+            {isUploading ? 'Uploading…' : '+ Add slideshow image'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={isUploading}
+              onChange={uploadSlide}
+            />
+          </label>
+        )}
+        {field.hint && <small>{field.hint}</small>}
+        {uploadError && <small className="website-editor-upload-error" role="alert">{uploadError}</small>}
+        {uploadWarning && <small className="website-editor-upload-warning" role="status">{uploadWarning}</small>}
+      </div>
+    );
+  }
 
   if (field.type === 'image') {
     return (

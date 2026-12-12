@@ -4,9 +4,15 @@ import {
   MdArrowOutward,
   MdCalendarMonth,
   MdClose,
+  MdEmail,
   MdLocationOn,
   MdMenu,
   MdPhone,
+  MdPlayArrow,
+  MdPause,
+  MdChevronLeft,
+  MdChevronRight,
+  MdOpenInNew,
 } from 'react-icons/md';
 import { Link } from 'react-router-dom';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
@@ -17,6 +23,9 @@ import '../styles/church-website.css';
 const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
   const { logo: publishedLogo } = useChurchIdentity();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
+  const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const [galleryLightboxIndex, setGalleryLightboxIndex] = useState(null);
   const siteRef = useRef(null);
   const logo = content.logo_url || publishedLogo;
   const hasShop = content.shop_url || content.shop_items.length > 0;
@@ -28,6 +37,52 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
     { href: '#announcements', label: 'News', show: content.announcements.length > 0 },
     { href: '#shop', label: 'Shop', show: Boolean(hasShop) },
   ].filter((item) => item.show);
+
+  const heroSlides = [
+    ...(content.hero_slides || []),
+    content.hero_image_url,
+  ].filter((imageUrl, index, allUrls) => imageUrl && allUrls.indexOf(imageUrl) === index);
+
+  useEffect(() => {
+    if (isHeroPaused || heroSlides.length < 2) return undefined;
+    const timer = window.setInterval(() => {
+      setHeroSlideIndex((current) => (current + 1) % heroSlides.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [heroSlides.length, isHeroPaused]);
+
+  const showPreviousSlide = () => {
+    if (!heroSlides.length) return;
+    setHeroSlideIndex((current) => (current - 1 + heroSlides.length) % heroSlides.length);
+  };
+
+  const showNextSlide = () => {
+    if (!heroSlides.length) return;
+    setHeroSlideIndex((current) => (current + 1) % heroSlides.length);
+  };
+
+  useEffect(() => {
+    if (galleryLightboxIndex === null) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setGalleryLightboxIndex(null);
+      if (event.key === 'ArrowLeft') {
+        setGalleryLightboxIndex((current) => (
+          current === null ? null : (current - 1 + galleryItems.length) % galleryItems.length
+        ));
+      }
+      if (event.key === 'ArrowRight') {
+        setGalleryLightboxIndex((current) => (
+          current === null ? null : (current + 1) % galleryItems.length
+        ));
+      }
+    };
+    document.body.classList.add('church-lightbox-open');
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.classList.remove('church-lightbox-open');
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [galleryLightboxIndex, galleryItems.length]);
 
   useEffect(() => {
     const root = siteRef.current;
@@ -90,14 +145,23 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
               {item.label}
             </a>
           ))}
-          <Link className="church-site-nav-cta" to="/login">Member sign in</Link>
         </nav>
       </header>
 
       <main>
-        <section className={`church-site-hero ${content.hero_image_url ? 'has-image' : ''}`}>
-          {content.hero_image_url && (
-            <img className="church-site-hero-image" src={content.hero_image_url} alt="" />
+        <section className={`church-site-hero ${heroSlides.length ? 'has-image' : ''}`}>
+          {heroSlides.length > 0 && (
+            <div className="church-site-hero-slides" aria-label="Church highlights">
+              {heroSlides.map((imageUrl, index) => (
+                <img
+                  key={`${imageUrl}-${index}`}
+                  className={`church-site-hero-image ${index === heroSlideIndex ? 'active' : ''}`}
+                  src={imageUrl}
+                  alt=""
+                  aria-hidden={index !== heroSlideIndex}
+                />
+              ))}
+            </div>
           )}
           <div className="church-site-hero-glow" aria-hidden="true" />
           <div className="church-site-hero-content">
@@ -116,6 +180,32 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
             <span className="church-site-note-mark">✳</span>
             <span><strong>There is a place for you.</strong><small>Come as you are. Grow with us.</small></span>
           </div>
+          {heroSlides.length > 1 && (
+            <div className="church-site-hero-controls" aria-label="Hero slideshow controls">
+              <button type="button" onClick={showPreviousSlide} aria-label="Previous slide">‹</button>
+              <div className="church-site-hero-dots">
+                {heroSlides.map((imageUrl, index) => (
+                  <button
+                    type="button"
+                    key={`dot-${imageUrl}-${index}`}
+                    className={index === heroSlideIndex ? 'active' : ''}
+                    aria-label={`Go to slide ${index + 1}`}
+                    aria-current={index === heroSlideIndex ? 'true' : undefined}
+                    onClick={() => setHeroSlideIndex(index)}
+                  />
+                ))}
+              </div>
+              <button type="button" onClick={showNextSlide} aria-label="Next slide">›</button>
+              <button
+                type="button"
+                className="church-site-hero-pause"
+                onClick={() => setIsHeroPaused((paused) => !paused)}
+                aria-label={isHeroPaused ? 'Play slideshow' : 'Pause slideshow'}
+              >
+                {isHeroPaused ? <MdPlayArrow aria-hidden="true" /> : <MdPause aria-hidden="true" />}
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="church-site-programs church-site-section" id="programs">
@@ -187,6 +277,16 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
                 </article>
               ))}
             </div>
+            {content.facebook_url && (
+              <a
+                className="church-site-section-facebook-link"
+                href={content.facebook_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Follow updates on Facebook <MdOpenInNew aria-hidden="true" />
+              </a>
+            )}
           </section>
         )}
 
@@ -221,17 +321,35 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
             </div>
             <div className="church-site-gallery-grid">
               {galleryItems.map((item, index) => (
-                <figure
+                <button
+                  type="button"
                   className="church-site-gallery-item"
                   key={`${item.image_url}-${index}`}
                   data-reveal
                   style={{ '--reveal-delay': `${index * 70}ms` }}
+                  onClick={() => setGalleryLightboxIndex(index)}
+                  aria-label={item.caption ? `Open ${item.caption}` : `Open gallery image ${index + 1}`}
                 >
                   <img src={item.image_url} alt={item.caption || 'Church community'} loading="lazy" />
                   {item.caption && <figcaption>{item.caption}</figcaption>}
-                </figure>
+                  <span className="church-site-gallery-open" aria-hidden="true">View</span>
+                </button>
               ))}
             </div>
+            {content.facebook_url && (
+              <a
+                className="church-site-facebook-link"
+                href={content.facebook_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span>
+                  <strong>See more photos and videos</strong>
+                  <small>Visit our Facebook page for the latest church moments.</small>
+                </span>
+                <MdOpenInNew aria-hidden="true" />
+              </a>
+            )}
           </section>
         )}
 
@@ -296,17 +414,96 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
                 {content.youtube_url && <a href={content.youtube_url} target="_blank" rel="noreferrer">YouTube <MdArrowOutward aria-hidden="true" /></a>}
               </div>
             </div>
-            <Link className="church-site-button church-site-button-light" to="/register">
+            <Link className="church-site-button church-site-button-light" to="/register-member">
               Become part of our community <MdArrowOutward aria-hidden="true" />
             </Link>
           </div>
         </section>
       </main>
       <footer className="church-site-footer">
-        <span>{content.church_name}</span>
-        <span>{content.tagline}</span>
-        <Link to="/login">Member sign in</Link>
+        <div className="church-site-footer-main">
+          <div className="church-site-footer-brand">
+            <img src={logo} alt="" onError={(event) => { event.currentTarget.src = publishedLogo; }} />
+            <div>
+              <strong>{content.church_name}</strong>
+              <p>{content.tagline || 'Faith. Community. Service.'}</p>
+            </div>
+          </div>
+          <div className="church-site-footer-column">
+            <h3>Visit us</h3>
+            {content.address && <span><MdLocationOn aria-hidden="true" />{content.address}</span>}
+            {content.location && <span>{content.location}</span>}
+          </div>
+          <div className="church-site-footer-column">
+            <h3>Get in touch</h3>
+            {content.contact_phone && <a href={`tel:${content.contact_phone}`}><MdPhone aria-hidden="true" />{content.contact_phone}</a>}
+            {content.contact_email && <a href={`mailto:${content.contact_email}`}><MdEmail aria-hidden="true" />{content.contact_email}</a>}
+          </div>
+          <div className="church-site-footer-column">
+            <h3>Explore</h3>
+            {navItems.map((item) => (
+              <a key={`footer-${item.href}`} href={item.href}>{item.label}</a>
+            ))}
+          </div>
+        </div>
+        <div className="church-site-footer-bottom">
+          <span>© {new Date().getFullYear()} {content.church_name}. All rights reserved.</span>
+          <div className="church-site-footer-links">
+            {content.facebook_url && <a href={content.facebook_url} target="_blank" rel="noreferrer">Facebook</a>}
+            {content.youtube_url && <a href={content.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}
+            <Link to="/login">Login as admin</Link>
+          </div>
+        </div>
       </footer>
+      {galleryLightboxIndex !== null && galleryItems[galleryLightboxIndex] && (
+        <div
+          className="church-site-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gallery image"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setGalleryLightboxIndex(null);
+          }}
+        >
+          <button
+            type="button"
+            className="church-site-lightbox-close"
+            onClick={() => setGalleryLightboxIndex(null)}
+            aria-label="Close gallery"
+          >
+            <MdClose aria-hidden="true" />
+          </button>
+          {galleryItems.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="church-site-lightbox-nav prev"
+                onClick={() => setGalleryLightboxIndex((galleryLightboxIndex - 1 + galleryItems.length) % galleryItems.length)}
+                aria-label="Previous image"
+              >
+                <MdChevronLeft aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="church-site-lightbox-nav next"
+                onClick={() => setGalleryLightboxIndex((galleryLightboxIndex + 1) % galleryItems.length)}
+                aria-label="Next image"
+              >
+                <MdChevronRight aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <figure>
+            <img
+              src={galleryItems[galleryLightboxIndex].image_url}
+              alt={galleryItems[galleryLightboxIndex].caption || 'Church community'}
+            />
+            {galleryItems[galleryLightboxIndex].caption && (
+              <figcaption>{galleryItems[galleryLightboxIndex].caption}</figcaption>
+            )}
+          </figure>
+        </div>
+      )}
     </div>
   );
 };
