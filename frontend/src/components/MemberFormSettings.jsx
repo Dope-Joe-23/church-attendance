@@ -45,6 +45,7 @@ const MemberFormSettings = () => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [activeSubsection, setActiveSubsection] = useState('fields');
 
   useEffect(() => {
     let active = true;
@@ -176,99 +177,155 @@ const MemberFormSettings = () => {
       {message && <div className="member-form-success" role="status">{message}</div>}
       {error && <div className="member-form-error" role="alert">{error}</div>}
 
-      <h3>Standard fields</h3>
-      <div className="member-form-field-grid">
-        {standardFields.map(([field, label]) => (
-          <div className="member-form-field-row" key={field}>
-            <strong>{label}</strong>
-            <label>
-              <input
-                type="checkbox"
-                checked={(config.enabled_fields || []).includes(field)}
-                onChange={(event) => toggleField(field, event.target.checked)}
-              />
-              Show
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={(config.required_fields || []).includes(field)}
-                onChange={(event) => toggleRequired(field, event.target.checked)}
-              />
-              Required
-            </label>
-          </div>
-        ))}
-      </div>
+      <nav className="member-form-subtabs" aria-label="Member form settings">
+        <button type="button" className={activeSubsection === 'fields' ? 'active' : ''} onClick={() => setActiveSubsection('fields')}>
+          Standard fields
+          <span>{standardFields.length}</span>
+        </button>
+        <button type="button" className={activeSubsection === 'choices' ? 'active' : ''} onClick={() => setActiveSubsection('choices')}>
+          Choice lists
+          <span>{choiceFields.length}</span>
+        </button>
+        <button type="button" className={activeSubsection === 'custom' ? 'active' : ''} onClick={() => setActiveSubsection('custom')}>
+          Custom fields
+          <span>{(config.custom_fields || []).length}</span>
+        </button>
+      </nav>
 
-      <h3>Choice rows</h3>
-      <div className="member-form-choice-grid">
-        {choiceFields.map(([field, label]) => (
-          <div className="member-form-choice-card" key={field}>
-            <div className="member-form-choice-header">
-              <h4>{label}</h4>
-              <label>
-                Selection
-                <select
-                  value={config.selection_modes?.[field] || 'single'}
-                  onChange={(event) => setSelectionMode(field, event.target.value)}
-                >
-                  <option value="single">Single choice</option>
-                  <option value="multiple">Multiple choices</option>
-                </select>
-              </label>
+      {activeSubsection === 'fields' && (
+        <section className="member-form-subsection">
+          <div className="member-form-section-heading">
+            <div>
+              <h3>Standard fields</h3>
+              <p>Choose fields to display and whether staff or visitors must complete them.</p>
             </div>
-            {(config.options?.[field] || []).map((option, index) => (
-              <div className="member-form-choice-row" key={`${option.value}-${index}`}>
-                <input
-                  value={option.label}
-                  aria-label={`${label} option ${index + 1}`}
-                  onChange={(event) => updateChoice(field, index, 'label', event.target.value)}
-                />
-                <input
-                  value={option.value}
-                  aria-label={`${label} stored value ${index + 1}`}
-                  onChange={(event) => updateChoice(field, index, 'value', event.target.value)}
-                />
-                <button type="button" onClick={() => removeChoice(field, index)} aria-label={`Remove ${option.label}`}>
-                  Remove
+            <div className="member-form-column-labels" aria-hidden="true">
+              <span>Show</span>
+              <span>Required</span>
+            </div>
+          </div>
+          <div className="member-form-field-grid">
+            {standardFields.map(([field, label]) => (
+              <div className="member-form-field-row" key={field}>
+                <strong>{label}</strong>
+                <label className="member-form-toggle">
+                  <input
+                    type="checkbox"
+                    checked={(config.enabled_fields || []).includes(field)}
+                    onChange={(event) => toggleField(field, event.target.checked)}
+                  />
+                  <span aria-hidden="true" />
+                  <em>Show</em>
+                </label>
+                <label className="member-form-toggle">
+                  <input
+                    type="checkbox"
+                    checked={(config.required_fields || []).includes(field)}
+                    onChange={(event) => toggleRequired(field, event.target.checked)}
+                  />
+                  <span aria-hidden="true" />
+                  <em>Required</em>
+                </label>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeSubsection === 'choices' && (
+        <section className="member-form-subsection">
+          <div className="member-form-section-heading">
+            <div>
+              <h3>Choice lists</h3>
+              <p>Rename existing options, add choices, or change whether one or several values can be selected.</p>
+            </div>
+          </div>
+          <div className="member-form-choice-grid">
+            {choiceFields.map(([field, label]) => (
+              <div className="member-form-choice-card" key={field}>
+                <div className="member-form-choice-header">
+                  <h4>{label}</h4>
+                  <label>
+                    <span>Selection mode</span>
+                    <select
+                      value={config.selection_modes?.[field] || 'single'}
+                      onChange={(event) => setSelectionMode(field, event.target.value)}
+                    >
+                      <option value="single">Single choice</option>
+                      <option value="multiple">Multiple choices</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="member-form-choice-column-labels">
+                  <span>Display label</span>
+                  <span>Stored value</span>
+                  <span aria-hidden="true">Action</span>
+                </div>
+                {(config.options?.[field] || []).map((option, index) => (
+                  <div className="member-form-choice-row" key={`${option.value}-${index}`}>
+                    <input
+                      value={option.label}
+                      aria-label={`${label} display label ${index + 1}`}
+                      onChange={(event) => updateChoice(field, index, 'label', event.target.value)}
+                    />
+                    <input
+                      value={option.value}
+                      aria-label={`${label} stored value ${index + 1}`}
+                      onChange={(event) => updateChoice(field, index, 'value', event.target.value)}
+                    />
+                    <button type="button" onClick={() => removeChoice(field, index)} aria-label={`Remove ${option.label}`}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button type="button" className="member-form-add-choice" onClick={() => addChoice(field)}>
+                  + Add choice
                 </button>
               </div>
             ))}
-            <button type="button" className="member-form-add-choice" onClick={() => addChoice(field)}>
-              + Add choice
+          </div>
+        </section>
+      )}
+
+      {activeSubsection === 'custom' && (
+        <section className="member-form-subsection">
+          <div className="member-form-section-heading">
+            <div>
+              <h3>Custom fields</h3>
+              <p>Add church-specific questions and choose how they should be answered.</p>
+            </div>
+            <button
+              type="button"
+              className="member-form-add-choice"
+              onClick={() => updateConfig((current) => ({
+                ...current,
+                custom_fields: [
+                  ...(current.custom_fields || []),
+                  {
+                    key: `custom_${Date.now()}`,
+                    label: 'New field',
+                    type: 'text',
+                    required: false,
+                    enabled: true,
+                    selection_mode: 'single',
+                    options: [],
+                  },
+                ],
+              }))}
+            >
+              + Add custom field
             </button>
           </div>
-        ))}
-      </div>
 
-      <div className="member-form-custom-heading">
-        <h3>Custom fields</h3>
-        <button
-          type="button"
-          className="member-form-add-choice"
-          onClick={() => updateConfig((current) => ({
-            ...current,
-            custom_fields: [
-              ...(current.custom_fields || []),
-              {
-                key: `custom_${Date.now()}`,
-                label: 'New field',
-                type: 'text',
-                required: false,
-                enabled: true,
-                selection_mode: 'single',
-                options: [],
-              },
-            ],
-          }))}
-        >
-          + Add custom field
-        </button>
-      </div>
+          {(config.custom_fields || []).length === 0 && (
+            <div className="member-form-empty">
+              <strong>No custom fields yet</strong>
+              <p>Add a field if your church needs to collect something beyond the standard rows.</p>
+            </div>
+          )}
 
-      {(config.custom_fields || []).map((field, index) => (
-        <div className="member-form-custom-row" key={field.key}>
+          {(config.custom_fields || []).map((field, index) => (
+            <div className="member-form-custom-row" key={field.key}>
           <input
             value={field.label || ''}
             aria-label="Custom field label"
@@ -361,6 +418,8 @@ const MemberFormSettings = () => {
           </button>
         </div>
       ))}
+        </section>
+      )}
     </section>
   );
 };
