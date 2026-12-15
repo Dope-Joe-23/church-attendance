@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { churchSiteApi } from '../services/churchSiteApi';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import ResponsiveTabNavigation from './ResponsiveTabNavigation';
+import ToastNotice from './ToastNotice';
 import '../styles/member-form-settings.css';
 
 const standardFields = [
@@ -90,6 +92,25 @@ const MemberFormSettings = () => {
     }));
   };
 
+  const subsections = [
+    { id: 'fields', label: 'Standard fields', count: standardFields.length },
+    { id: 'choices', label: 'Choice lists', count: choiceFields.length },
+    { id: 'custom', label: 'Custom fields', count: (config.custom_fields || []).length },
+  ];
+
+  const renderSubsectionTab = ({ id, label, count }) => (
+    <button
+      type="button"
+      key={id}
+      className={activeSubsection === id ? 'active' : ''}
+      aria-current={activeSubsection === id ? 'page' : undefined}
+      onClick={() => setActiveSubsection(id)}
+    >
+      {label}
+      <span>{count}</span>
+    </button>
+  );
+
   const updateChoice = (field, index, property, value) => {
     updateConfig((current) => ({
       ...current,
@@ -165,45 +186,28 @@ const MemberFormSettings = () => {
     <section className="card member-form-settings">
       <header className="member-form-settings-header">
         <div>
-          <p className="member-form-settings-eyebrow">Member form</p>
-          <h2>Customize member data collection</h2>
-          <p>Control what is collected by staff and through public registration.</p>
+          <h2>Member form</h2>
+          <p>Configure collected member fields and choice lists.</p>
         </div>
         <button type="button" className="member-form-save" onClick={saveConfig} disabled={saving}>
           {saving ? <><InlineLoadingSpinner /> Saving...</> : 'Save & publish'}
         </button>
       </header>
 
-      {message && <div className="member-form-success" role="status">{message}</div>}
-      {error && <div className="member-form-error" role="alert">{error}</div>}
+      {message && <ToastNotice message={message} type="success" />}
+      {error && <ToastNotice message={error} />}
 
-      <nav className="member-form-subtabs" aria-label="Member form settings">
-        <button type="button" className={activeSubsection === 'fields' ? 'active' : ''} onClick={() => setActiveSubsection('fields')}>
-          Standard fields
-          <span>{standardFields.length}</span>
-        </button>
-        <button type="button" className={activeSubsection === 'choices' ? 'active' : ''} onClick={() => setActiveSubsection('choices')}>
-          Choice lists
-          <span>{choiceFields.length}</span>
-        </button>
-        <button type="button" className={activeSubsection === 'custom' ? 'active' : ''} onClick={() => setActiveSubsection('custom')}>
-          Custom fields
-          <span>{(config.custom_fields || []).length}</span>
-        </button>
-      </nav>
+      <ResponsiveTabNavigation
+        className="member-form-subtabs"
+        items={subsections}
+        activeId={activeSubsection}
+        onSelect={setActiveSubsection}
+        renderTab={renderSubsectionTab}
+        ariaLabel="Member form settings"
+      />
 
       {activeSubsection === 'fields' && (
         <section className="member-form-subsection">
-          <div className="member-form-section-heading">
-            <div>
-              <h3>Standard fields</h3>
-              <p>Choose fields to display and whether staff or visitors must complete them.</p>
-            </div>
-            <div className="member-form-column-labels" aria-hidden="true">
-              <span>Show</span>
-              <span>Required</span>
-            </div>
-          </div>
           <div className="member-form-field-grid">
             {standardFields.map(([field, label]) => (
               <div className="member-form-field-row" key={field}>

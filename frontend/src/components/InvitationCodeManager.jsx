@@ -3,6 +3,7 @@ import apiClient from '../services/apiClient';
 import authService from '../services/authService';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import { LoadingSpinner } from './index';
+import ToastNotice from './ToastNotice';
 import '../styles/pages.css';
 
 const InvitationCodeManager = () => {
@@ -159,36 +160,13 @@ const InvitationCodeManager = () => {
 
   return (
     <div className="invitation-manager">
-      <div className="manager-header">
-        <h1>🎫 Invitation Code Manager</h1>
-        <p>Generate single-use registration codes for approved leaders and administrators.</p>
-      </div>
-
-      {/* Alerts */}
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          <strong>Error:</strong> {error}
-          <button
-            type="button"
-            className="close"
-            onClick={() => setError('')}
-          >
-            ×
-          </button>
-        </div>
-      )}
-
+      {error && <ToastNotice message={error} />}
       {success && (
-        <div className="alert alert-success" role="alert">
-          {success}
-          <button
-            type="button"
-            className="close"
-            onClick={() => setSuccess('')}
-          >
-            ×
-          </button>
-        </div>
+        <ToastNotice
+          message={success}
+          type="success"
+          autoDismiss={!success.startsWith('Code generated:')}
+        />
       )}
 
       <div className="manager-grid">
@@ -359,12 +337,6 @@ const InvitationCodeManager = () => {
             {loading && filterMode === 'all' && (
               <div style={{ padding: '40px 0' }}>
                 <LoadingSpinner message="Loading invitation codes..." />
-              </div>
-            )}
-
-            {error && (
-              <div className="error-alert" style={{ marginBottom: '20px', padding: '15px', backgroundColor: '#fee', color: '#c33', borderRadius: '6px', border: '1px solid #fcc' }}>
-                <strong>Error:</strong> {error}
               </div>
             )}
 

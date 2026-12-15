@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { memberApi } from '../services/api';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/checkin.css';
 
 const CareMessageSettings = () => {
@@ -63,19 +64,10 @@ const CareMessageSettings = () => {
 
   return (
     <section className="card admin-checkin-settings">
-      <div className="card-header">
-        <h2>Care WhatsApp Message</h2>
-      </div>
       <div className="card-body">
         <section className="admin-checkin-panel">
-          <h3>Chronic absentee follow-up</h3>
-          <p>
-            Set the message used when a care team member presses the WhatsApp icon on a
-            chronic absentee’s card. WhatsApp opens with the member’s number and this
-            personalized message ready for review.
-          </p>
-          {error && <div className="checkin-alert checkin-alert-error" role="alert">{error}</div>}
-          {success && <div className="checkin-alert checkin-alert-success" role="status">{success}</div>}
+          {error && <ToastNotice message={error} />}
+          {success && <ToastNotice message={success} type="success" />}
           {loading ? (
             <LoadingSpinner message="Loading care message..." />
           ) : (
@@ -91,14 +83,11 @@ const CareMessageSettings = () => {
                 disabled={saving}
               />
               <p className="checkin-qr-hint">
-                Available placeholders: {'{first_name}'}, {'{full_name}'}, {'{member_id}'},
-                {' {church_name}'}, {'{absence_count}'}, and {'{threshold}'}.
-                Review the draft and press Send in WhatsApp to contact the member.
+                Placeholders: {'{first_name}'}, {'{full_name}'}, {'{member_id}'},
+                {' {church_name}'}, {'{absence_count}'}, {'{threshold}'}.
               </p>
               <p className="checkin-qr-hint">
-                The sending account is the WhatsApp account currently open on this device.
-                To message as the church, use the church’s WhatsApp Business account.
-                Opening a draft does not send or log a contact.
+                Opens in this device’s WhatsApp account. Review before sending; drafts aren’t logged.
               </p>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? <><InlineLoadingSpinner /> Saving…</> : 'Save care message'}

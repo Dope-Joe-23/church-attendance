@@ -7,33 +7,10 @@
 
 .website-editor-header {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
   margin-bottom: 1.2rem;
-}
-
-.website-editor-eyebrow {
-  margin: 0 0 0.35rem;
-  color: #5e4d97;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.website-editor-header h1 {
-  margin: 0;
-  color: #221d3c;
-  font-size: clamp(1.8rem, 4vw, 2.65rem);
-  letter-spacing: -0.055em;
-  line-height: 1.05;
-}
-
-.website-editor-header > div:first-child > p:last-child {
-  margin: 0.6rem 0 0;
-  color: #777386;
-  font-size: 0.9rem;
 }
 
 .website-editor-actions {
@@ -146,7 +123,8 @@
   box-shadow: 0 8px 26px rgba(37, 26, 83, 0.04);
 }
 
-.website-editor-sections > button {
+.website-editor-sections .responsive-tab-desktop > button,
+.website-editor-sections .responsive-tab-mobile-items > button {
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -164,17 +142,20 @@
   transition: color 150ms ease, background 150ms ease;
 }
 
-.website-editor-sections > button:hover {
+.website-editor-sections .responsive-tab-desktop > button:hover,
+.website-editor-sections .responsive-tab-mobile-items > button:hover {
   background: #f7f5fa;
   color: #24106a;
 }
 
-.website-editor-sections > button.active {
+.website-editor-sections .responsive-tab-desktop > button.active,
+.website-editor-sections .responsive-tab-mobile-items > button.active {
   background: #f0edf8;
   color: #24106a;
 }
 
-.website-editor-sections > button.active svg {
+.website-editor-sections .responsive-tab-desktop > button.active svg,
+.website-editor-sections .responsive-tab-mobile-items > button.active svg {
   color: #7662b0;
 }
 
@@ -206,23 +187,38 @@
   box-shadow: 0 8px 26px rgba(37, 26, 83, 0.04);
 }
 
+.website-editor-panel.website-editor-panel--with-heading {
+  padding-top: 0;
+  overflow: hidden;
+}
+
 .website-editor-panel-heading {
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-sizing: border-box;
+  margin: 0 calc(-1 * clamp(1rem, 3vw, 1.7rem)) 1rem;
+  padding: 0.9rem clamp(1rem, 3vw, 1.7rem);
   border-bottom: 1px solid #f0edf3;
+  background: linear-gradient(120deg, #dedbe9, #f0eef5);
+}
+
+.website-editor-panel-heading > div {
+  min-width: 0;
 }
 
 .website-editor-panel-heading h2 {
   margin: 0;
-  color: #29253d;
-  font-size: 1.2rem;
-  letter-spacing: -0.03em;
+  color: var(--brand-navy);
+  font-size: 1.05rem;
+  white-space: nowrap;
 }
 
 .website-editor-panel-heading p {
-  margin: 0.4rem 0 0;
-  color: #777386;
-  font-size: 0.82rem;
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
 }
 
 .website-editor-fields {
@@ -483,7 +479,7 @@
 @media (max-width: 900px) {
   .website-editor-header {
     align-items: flex-start;
-    flex-direction: column;
+    flex-direction: row;
   }
 
   .website-editor-actions {
@@ -495,16 +491,21 @@
   }
 
   .website-editor-sections {
-    position: static;
-    display: flex;
-    overflow-x: auto;
+    position: sticky;
+    top: 64px;
+    z-index: 1001;
+    display: block;
+    overflow: visible;
     padding: 0.35rem;
   }
 
-  .website-editor-sections > button {
-    flex: 0 0 auto;
+  .website-editor-sections .responsive-tab-mobile-items > button {
+    min-width: 0;
     min-height: 42px;
     padding: 0.55rem 0.7rem;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
   }
 
   .website-editor-tip {
@@ -513,6 +514,13 @@
 
   .website-editor-image-list {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1023px) {
+  .website-editor-sections.responsive-tab-navigation {
+    top: 64px;
+    z-index: 1001;
   }
 }
 
@@ -537,12 +545,6 @@
     gap: 1rem;
   }
 
-  .website-editor-header > div:first-child > p:last-child {
-    max-width: 32ch;
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-
   .website-editor-actions {
     display: grid;
     width: 100%;
@@ -559,12 +561,12 @@
     gap: 0.35rem;
   }
 
-  .website-editor-sections > button {
+  .website-editor-sections .responsive-tab-mobile-items > button {
     gap: 0.4rem;
     font-size: 0.74rem;
   }
 
-  .website-editor-sections > button svg {
+  .website-editor-sections .responsive-tab-mobile-items > button svg {
     width: 17px;
     height: 17px;
   }
@@ -580,5 +582,12 @@
 
   .website-editor-panel {
     padding: 1rem;
+  }
+
+  .website-editor-panel-heading {
+    margin-right: -1rem;
+    margin-left: -1rem;
+    padding-right: 1rem;
+    padding-left: 1rem;
   }
 }

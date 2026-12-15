@@ -5,7 +5,7 @@
 }
 
 .admin-office-layout {
-  margin-top: 1rem;
+  margin-top: 0;
 }
 
 .admin-office-sections {
@@ -38,9 +38,24 @@
   padding: 0;
 }
 
+.admin-office-panel > .card.member-form-settings {
+  overflow: visible;
+}
+
+.website-editor-panel.admin-office-panel-member-form {
+  padding-top: 0;
+}
+
 @media (max-width: 900px) {
   .admin-office-layout {
     grid-template-columns: 1fr;
+  }
+
+  .member-form-settings-header {
+    margin-right: -1rem;
+    margin-left: -1rem;
+    padding-right: 1rem;
+    padding-left: 1rem;
   }
 
   .admin-office-sections {

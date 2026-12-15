@@ -20,3 +20,6 @@ export { default as AbsenceAlertBadge } from './AbsenceAlertBadge';
 export { default as AbsenceAlertModal } from './AbsenceAlertModal';
 export { default as NotificationRenderer } from './NotificationRenderer';
 export { default as PageHeading } from './PageHeading';
+export { default as ServiceNavigation } from './ServiceNavigation';
+export { default as ToastNotice } from './ToastNotice';
+export { default as ResponsiveTabNavigation } from './ResponsiveTabNavigation';

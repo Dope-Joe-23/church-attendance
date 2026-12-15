@@ -75,13 +75,46 @@
 .notification-content {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
+}
+
+.notification-icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
 }
 
 .notification-message {
   flex: 1;
   word-break: break-word;
+}
+
+.notification-dismiss {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.notification-dismiss:hover,
+.notification-dismiss:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+  opacity: 1;
+}
+
+.notification-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Tablet and below — push notifications below the fixed top-navbar */

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { serviceApi } from '../services/api';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/checkin.css';
 
 const formatDate = (date) => {
@@ -199,7 +200,7 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
             <div className="checkin-error-state">
               <div style={{ fontSize: '2.2rem' }}>⚠️</div>
               <h2>QR not available</h2>
-              <p>{error}</p>
+              <ToastNotice message={error} autoDismiss={false} />
             </div>
           )}
 
@@ -209,11 +210,10 @@ const ServiceCheckinQRModal = ({ isOpen, service, onClose }) => {
 
               {(qr.checkin_url.includes('localhost') || qr.checkin_url.includes('127.0.0.1')) &&
               !import.meta.env.DEV ? (
-                <div className="checkin-alert checkin-alert-error">
-                  <strong>⚠️ Wrong link!</strong> This QR points at <code>localhost</code> — it
-                  won't work for members. Set the <code>FRONTEND_URL</code> environment variable on
-                  the backend to your production site, then reopen this modal to regenerate the QR.
-                </div>
+                <ToastNotice
+                  message="This QR points to localhost and will not work for members. Set the FRONTEND_URL environment variable on the backend, then reopen this modal to regenerate the QR."
+                  autoDismiss={false}
+                />
               ) : (
                 <div className="checkin-qr-url-box">
                   <code>{qr.checkin_url}</code>

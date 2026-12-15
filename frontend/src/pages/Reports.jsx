@@ -1,328 +1,227 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { serviceApi } from '../services/api';
-import { AttendanceReport, LoadingSpinner } from '../components';
-import { LIST_BATCH_SIZE, sortByMostRecent } from '../utils/listPagination';
+import { AttendanceReport, LoadingSpinner, ServiceNavigation, ToastNotice } from '../components';
+import { sortByMostRecent } from '../utils/listPagination';
 import { MdEvent, MdLocationOn, MdRepeat, MdSearch } from 'react-icons/md';
 import '../styles/pages.css';
 
+const ONE_TIME_TAB = 'one-time';
+
+const formatServiceDate = (date) => {
+  if (!date) return 'Date not set';
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+const formatServiceTime = (time) => (time ? time.slice(0, 5) : '');
+
 const Reports = () => {
   const [services, setServices] = useState([]);
-  const [groupedServices, setGroupedServices] = useState([]);
+  const [activeTab, setActiveTab] = useState(ONE_TIME_TAB);
   const [selectedService, setSelectedService] = useState(null);
-  const [showReportModal, setShowReportModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [visibleServiceCount, setVisibleServiceCount] = useState(LIST_BATCH_SIZE);
-  const [visibleSessionCounts, setVisibleSessionCounts] = useState({});
-  const [expandedService, setExpandedService] = useState(null);
+  const [showSessionPicker, setShowSessionPicker] = useState(true);
 
   useEffect(() => {
+    const fetchServices = async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const data = await serviceApi.getServices();
+        const servicesList = data.results || data;
+        if (!Array.isArray(servicesList)) {
+          setLoadError('Services could not be loaded because the response was invalid.');
+          return;
+        }
+        setServices(servicesList);
+      } catch (error) {
+        console.error('Error fetching services for reports:', error);
+        setLoadError('Unable to load services. Please refresh and try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchServices();
   }, []);
 
-  const fetchServices = async () => {
-    setLoading(true);
-    try {
-      const data = await serviceApi.getServices();
-      const servicesList = data.results || data;
-      
-      if (Array.isArray(servicesList)) {
-        // Separate parent services and their sessions
-        const parentServices = servicesList.filter(s => s.parent_service === null);
-        const childSessions = servicesList.filter(s => s.parent_service !== null);
-        
-        // Group sessions by parent service
-        const grouped = sortByMostRecent(parentServices).map(parent => ({
-          ...parent,
-          sessions: sortByMostRecent(
-            childSessions.filter(session => session.parent_service === parent.id),
-            'date'
-          )
-        }));
-        
-        setGroupedServices(grouped);
-        setServices(servicesList);
-      }
-    } catch (error) {
-      console.error('Error fetching services:', error);
-      setServices([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredServices = groupedServices.filter(service =>
-    service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (service.location && service.location.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    service.sessions.some(session =>
-      session.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (session.location && session.location.toLowerCase().includes(searchQuery.toLowerCase()))
+  const query = searchQuery.trim().toLowerCase();
+  const matchesService = (service) => (
+    service.name?.toLowerCase().includes(query) ||
+    service.location?.toLowerCase().includes(query)
+  );
+  const parentServices = useMemo(
+    () => sortByMostRecent(services.filter((service) => !service.parent_service)),
+    [services]
+  );
+  const matchingParents = parentServices.filter((service) => (
+    !query ||
+    matchesService(service) ||
+    services.some((session) =>
+      String(session.parent_service) === String(service.id) && matchesService(session)
     )
+  ));
+  const oneTimeServices = matchingParents.filter(
+    (service) => !service.is_recurring && matchesService(service)
   );
-  const visibleServices = filteredServices.slice(0, visibleServiceCount);
-  const getVisibleSessions = (service) => (
-    service.sessions.slice(0, visibleSessionCounts[service.id] || LIST_BATCH_SIZE)
+  const recurringServices = matchingParents.filter((service) => service.is_recurring);
+  const activeService = recurringServices.find(
+    (service) => String(service.id) === activeTab
   );
-  const loadMoreSessions = (serviceId) => {
-    setVisibleSessionCounts((counts) => ({
-      ...counts,
-      [serviceId]: (counts[serviceId] || LIST_BATCH_SIZE) + LIST_BATCH_SIZE,
-    }));
-  };
+  const activeParentMatchesQuery = Boolean(activeService && matchesService(activeService));
+  const displayedServices = activeTab === ONE_TIME_TAB
+    ? oneTimeServices
+    : activeService
+      ? sortByMostRecent(
+        services.filter((service) =>
+          String(service.parent_service) === String(activeService.id) &&
+          (!query || activeParentMatchesQuery || matchesService(service))
+        ),
+        'date'
+      )
+      : [];
+  const activeTabTitle = activeTab === ONE_TIME_TAB ? 'One-time services' : activeService?.name;
+  const serviceNavItems = [
+    { id: ONE_TIME_TAB, label: 'One-time services', count: oneTimeServices.length, icon: MdEvent },
+    ...recurringServices.map((service) => ({
+      id: String(service.id),
+      label: service.name,
+      count: services.filter((session) => String(session.parent_service) === String(service.id)).length,
+      icon: MdRepeat,
+    })),
+  ];
 
-  const handleServiceSelect = (service) => {
-    setSelectedService(service);
-    setShowReportModal(true);
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab);
+    setSelectedService(null);
+    setShowSessionPicker(true);
   };
-
-  const toggleExpandService = (serviceId) => {
-    setExpandedService(expandedService === serviceId ? null : serviceId);
-  };
-
-  const handleCloseModal = () => {
-    setShowReportModal(false);
-  };
-
-  const totalSessions = groupedServices.reduce((sum, service) => sum + service.sessions.length, 0);
 
   return (
-    <div className="reports-page">
+    <div className="reports-page reports-workspace-page">
       {loading ? (
         <LoadingSpinner message="Loading services..." />
+      ) : loadError ? (
+        <ToastNotice message={loadError} autoDismiss={false} />
       ) : (
-        <>
-          {/* Services Selection Grid */}
-          <div className="reports-services-container">
-            <div className="services-list-header">
-              <h2>Available Services & Sessions</h2>
-              <p>Open a service or session to view detailed attendance records.</p>
-            </div>
+        <div className="reports-navigation-layout">
+          <ServiceNavigation
+            items={serviceNavItems}
+            activeId={activeTab}
+            onSelect={handleSelectTab}
+            ariaLabel="Report service navigation"
+          />
 
-            <div className="search-box search-box-with-icon" style={{ marginBottom: '2rem' }}>
-              <MdSearch className="search-icon" size={18} aria-hidden="true" />
-              <input
-                type="text"
-                aria-label="Search services and locations"
-                placeholder="Search services or locations..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setVisibleServiceCount(LIST_BATCH_SIZE);
-                  setSearchQuery(e.target.value);
-                }}
-                className="search-input"
-              />
-            </div>
-
-            {filteredServices.length === 0 ? (
-              <div className="empty-state">
-                <p>No services found. Create a service to start tracking attendance.</p>
+          <section
+            className={`reports-session-panel ${selectedService && !showSessionPicker ? 'reports-session-panel-collapsed' : ''}`}
+            aria-label={`${activeTabTitle || 'Service'} sessions`}
+          >
+            <div className="reports-session-heading">
+              <div>
+                <span className="service-navigation-kicker">
+                  {activeTab === ONE_TIME_TAB ? 'Single gatherings' : 'Recurring service'}
+                </span>
+                <h2>{activeTabTitle || 'Choose a service'}</h2>
+                <p>{activeTab === ONE_TIME_TAB ? 'Select a service to review its attendance report.' : 'Sessions belonging to this recurring service.'}</p>
               </div>
-            ) : (
-              <>
-              <div className="mobile-service-cards">
-                {visibleServices.map((parentService) => (
-                  <div key={parentService.id} className="mobile-service-card">
-                    <button
-                      type="button"
-                      className="mobile-service-card-main"
-                      onClick={() => {
-                        if (!parentService.is_recurring) {
-                          handleServiceSelect(parentService);
-                        } else {
-                          toggleExpandService(parentService.id);
-                        }
-                      }}
-                    >
-                      <span className="mobile-service-title">{parentService.name}</span>
-                      <span className={`service-type ${parentService.is_recurring ? 'recurring' : 'onetime'}`}>
-                        {parentService.is_recurring ? 'Recurring' : 'One-time'}
-                      </span>
-                      <span className="mobile-service-meta">
-                        {parentService.location || 'No location'} · {parentService.date || `${parentService.sessions.length} sessions`}
-                      </span>
-                    </button>
-                    {parentService.is_recurring && expandedService === parentService.id && (
-                      <div className="mobile-session-list">
-                        {parentService.sessions.length > 0 ? (
-                          getVisibleSessions(parentService).map((session) => (
-                            <button
-                              key={session.id}
-                              type="button"
-                              className="mobile-session-card"
-                              onClick={() => handleServiceSelect(session)}
-                            >
-                              <span>{session.name}</span>
-                              <small>{session.date || 'No date'} · {session.start_time || 'No time'} · {session.location || 'No location'}</small>
-                            </button>
-                          ))
-                        ) : (
-                          <p className="mobile-empty-sessions">No sessions have been added yet.</p>
-                        )}
-                        {getVisibleSessions(parentService).length < parentService.sessions.length && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary load-more-button"
-                            onClick={() => loadMoreSessions(parentService.id)}
-                          >
-                            Load more sessions
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+              <div className="search-box search-box-with-icon">
+                <MdSearch className="search-icon" size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search services and sessions"
+                  placeholder="Search services or sessions"
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setSelectedService(null);
+                    setShowSessionPicker(true);
+                  }}
+                  className="search-input"
+                />
+              </div>
+            </div>
+            {displayedServices.length ? (
+              <div className="reports-session-list">
+                {displayedServices.map((service) => (
+                  <button
+                    type="button"
+                    key={service.id}
+                    className={`reports-session-item ${selectedService?.id === service.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setSelectedService(service);
+                      setShowSessionPicker(false);
+                    }}
+                    aria-pressed={selectedService?.id === service.id}
+                  >
+                    <span className="attendance-session-icon"><MdEvent aria-hidden="true" /></span>
+                    <span className="reports-session-copy">
+                      <strong>{service.name}</strong>
+                      <small>{activeTab === ONE_TIME_TAB ? 'One-time service' : 'Session'} · {formatServiceDate(service.date)}</small>
+                      {(service.start_time || service.location) && (
+                        <small className="attendance-session-meta">
+                          {formatServiceTime(service.start_time)}
+                          {service.start_time && service.location ? ' · ' : ''}
+                          {service.location && <><MdLocationOn aria-hidden="true" /> {service.location}</>}
+                        </small>
+                      )}
+                    </span>
+                    <span className="reports-session-action">View report</span>
+                  </button>
                 ))}
               </div>
-
-              <table className="services-table desktop-service-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '40px' }}></th>
-                    <th>Service/Session</th>
-                    <th>Location</th>
-                    <th>Date</th>
-                    <th>Start Time</th>
-                    <th>End Time</th>
-                    <th>Type</th>
-
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleServices.map((parentService) => (
-                    <React.Fragment key={parentService.id}>
-                      {/* Parent Service Row */}
-                      <tr
-                        className="service-row"
-                        onClick={() => {
-                          if (!parentService.is_recurring) {
-                            // One-time service: open modal
-                            handleServiceSelect(parentService);
-                          } else if (parentService.sessions && parentService.sessions.length > 0) {
-                            // Recurring with sessions: toggle expand
-                            toggleExpandService(parentService.id);
-                          }
-                          // Recurring without sessions: do nothing
-                        }}
-                        style={{
-                          cursor:
-                            !parentService.is_recurring || (parentService.sessions && parentService.sessions.length > 0)
-                              ? 'pointer'
-                              : 'default'
-                        }}
-                      >
-                        <td className="expand-cell">
-                          {parentService.sessions && parentService.sessions.length > 0 && (
-                            <button
-                              className="expand-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpandService(parentService.id);
-                              }}
-                              title={expandedService === parentService.id ? 'Collapse' : 'Expand'}
-                            >
-                              {expandedService === parentService.id ? '▼' : '▶'}
-                            </button>
-                          )}
-                        </td>
-                        <td className="service-name">
-                          <strong>{parentService.name}</strong>
-                        </td>
-                        <td>{parentService.location || '—'}</td>
-                        <td>{parentService.date || '—'}</td>
-                        <td>{parentService.start_time || '—'}</td>
-                        <td>{parentService.end_time || '—'}</td>
-                        <td>
-                          <span className={`service-type ${parentService.is_recurring ? 'recurring' : 'onetime'}`}>
-                            {parentService.is_recurring
-                              ? <><MdRepeat aria-hidden="true" /> Recurring</>
-                              : <><MdEvent aria-hidden="true" /> One-time</>}
-                          </span>
-                        </td>
-                        <td></td>
-                      </tr>
-
-                      {/* Session Rows (expanded) */}
-                      {expandedService === parentService.id &&
-                        parentService.sessions &&
-                        parentService.sessions.length > 0 &&
-                        getVisibleSessions(parentService).map((session) => (
-                          <tr
-                            key={session.id}
-                            className="session-row"
-                            onClick={() => handleServiceSelect(session)}
-                            style={{ cursor: 'pointer' }}
-                          >
-                            <td></td>
-                            <td className="session-name">
-                              <span style={{ marginLeft: '20px' }}>└─ {session.name}</span>
-                            </td>
-                            <td>{session.location || '—'}</td>
-                            <td>{session.date || '—'}</td>
-                            <td>{session.start_time || '—'}</td>
-                            <td>{session.end_time || '—'}</td>
-                            <td>
-                              <span className="service-type session"><MdEvent aria-hidden="true" /> Session</span>
-                            </td>
-                            <td></td>
-                          </tr>
-                        ))}
-                      {expandedService === parentService.id &&
-                        getVisibleSessions(parentService).length < parentService.sessions.length && (
-                          <tr className="session-load-more-row">
-                            <td colSpan={8}>
-                              <button
-                                type="button"
-                                className="btn btn-secondary load-more-button"
-                                onClick={() => loadMoreSessions(parentService.id)}
-                              >
-                                Load more sessions
-                              </button>
-                            </td>
-                          </tr>
-                        )}
-                    </React.Fragment>
-                  ))}
-                </tbody>
-              </table>
-              {filteredServices.length > 0 && (
-                <div className="list-pagination" aria-live="polite">
-                  <p className="list-pagination-count">
-                    Showing {visibleServices.length} of {filteredServices.length} services
-                  </p>
-                  {visibleServices.length < filteredServices.length && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary load-more-button"
-                      onClick={() => setVisibleServiceCount((count) => count + LIST_BATCH_SIZE)}
-                    >
-                      Load more services
-                    </button>
-                  )}
-                </div>
-              )}
-              </>
-            )}
-          </div>
-
-          {/* Report Modal */}
-          {showReportModal && selectedService && (
-            <div className="modal-overlay" onClick={handleCloseModal}>
-              <div className="modal-content report-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="modal-header">
-                  <div className="modal-header-content">
-                    <h2>{selectedService.name}</h2>
-                    {selectedService.location && (
-                      <p className="modal-subtext"><MdLocationOn aria-hidden="true" /> {selectedService.location}</p>
-                    )}
-                  </div>
-                  <button className="modal-close-btn" onClick={handleCloseModal}>✕</button>
-                </div>
-                <div className="modal-body report-modal-body">
-                  <AttendanceReport service={selectedService} />
-                </div>
+            ) : (
+              <div className="service-navigation-empty reports-session-empty">
+                <MdEvent aria-hidden="true" />
+                <strong>
+                  {query
+                    ? 'No matching services or sessions'
+                    : activeTab === ONE_TIME_TAB ? 'No one-time services yet' : 'No sessions scheduled'}
+                </strong>
+                <p>
+                  {query
+                    ? 'Try another service name or location.'
+                    : activeTab === ONE_TIME_TAB
+                      ? 'One-time services will appear here when they are created.'
+                      : 'Sessions for this recurring service will appear here.'}
+                </p>
               </div>
-            </div>
-          )}
-        </>
+            )}
+          </section>
+
+          <section className="reports-detail-panel" aria-label="Attendance report">
+            {selectedService ? (
+              <>
+                <div className="reports-detail-heading">
+                  <div>
+                    <span className="service-navigation-kicker">Attendance report</span>
+                    <h2>{selectedService.name}</h2>
+                    <p>{formatServiceDate(selectedService.date)}{selectedService.location ? ` · ${selectedService.location}` : ''}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="reports-change-session"
+                    onClick={() => setShowSessionPicker(true)}
+                  >
+                    Change session
+                  </button>
+                </div>
+                <AttendanceReport service={selectedService} />
+              </>
+            ) : (
+              <div className="attendance-roster-empty reports-detail-empty">
+                <MdEvent aria-hidden="true" />
+                <h2>Select a service or session</h2>
+                <p>Choose an item from the list to view its attendance report.</p>
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );

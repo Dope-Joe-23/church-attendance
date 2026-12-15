@@ -3,10 +3,11 @@ import { memberApi } from '../services/api';
 import apiClient from '../services/apiClient';
 import { useMemberStore } from '../context/store';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
-import { MembersTable, MemberFormModal, LoadingSpinner, AbsenceAlertBadge, AbsenceAlertModal, PageHeading } from '../components';
+import { MembersTable, MemberFormModal, LoadingSpinner, AbsenceAlertBadge, AbsenceAlertModal } from '../components';
 import { exportMembersToExcel } from '../utils/excelExport';
+import notificationStore from '../context/store';
 import { LIST_BATCH_SIZE, sortByMostRecent } from '../utils/listPagination';
-import { MdDownload, MdPersonAdd, MdPeople, MdSearch } from 'react-icons/md';
+import { MdDownload, MdPersonAdd, MdSearch } from 'react-icons/md';
 import '../styles/pages.css';
 
 const Members = () => {
@@ -254,17 +255,17 @@ const Members = () => {
 
   const handleExportExcel = async () => {
     if (filteredMembers.length === 0) {
-      alert('No members to export');
+      notificationStore.showNotification('No members to export.', 'error');
       return;
     }
 
     setIsExporting(true);
     try {
       await exportMembersToExcel(filteredMembers, 'church_members');
-      console.log('Export successful!');
+      notificationStore.showNotification('Members exported successfully.', 'success');
     } catch (error) {
       console.error('Export failed:', error);
-      alert('Failed to export members. Please try again.');
+      notificationStore.showNotification('Failed to export members. Please try again.', 'error');
     } finally {
       setIsExporting(false);
     }
@@ -272,13 +273,6 @@ const Members = () => {
 
   return (
     <div className="members-page">
-      <PageHeading
-        eyebrow="People"
-        title="Members"
-        description="Find, organize, and care for your church community."
-        icon={MdPeople}
-      />
-
       <div style={{ marginBottom: '1.5rem', marginTop: '0.5rem' }}>
         <AbsenceAlertBadge onBadgeClick={() => setShowAbsenceAlert(true)} />
       </div>

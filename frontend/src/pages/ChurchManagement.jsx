@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { MdAssessment, MdEvent, MdPeople, MdQrCode2 } from 'react-icons/md';
+import ResponsiveTabNavigation from '../components/ResponsiveTabNavigation';
 import Members from './Members';
 import Reports from './Reports';
 import Scanner from './Scanner';
@@ -18,23 +19,30 @@ const ChurchManagement = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const activeSection = sections.find(({ path }) => location.pathname === `/management/${path}`);
+  const renderSectionTab = ({ path, label, icon: Icon }) => (
+    <button
+      key={path}
+      type="button"
+      className={`church-management-tab ${activeSection?.path === path ? 'active' : ''}`}
+      aria-current={activeSection?.path === path ? 'page' : undefined}
+      onClick={() => navigate(`/management/${path}`)}
+    >
+      {createElement(Icon, { size: 20, 'aria-hidden': true })}
+      <span>{label}</span>
+    </button>
+  );
 
   return (
     <div className="church-management">
-      <nav className="church-management-tabs" aria-label="Church management sections">
-        {sections.map(({ path, label, icon: Icon }) => (
-          <button
-            key={path}
-            type="button"
-            className={`church-management-tab ${activeSection?.path === path ? 'active' : ''}`}
-            aria-current={activeSection?.path === path ? 'page' : undefined}
-            onClick={() => navigate(`/management/${path}`)}
-          >
-            {createElement(Icon, { size: 20, 'aria-hidden': true })}
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <ResponsiveTabNavigation
+        className="church-management-tabs"
+        items={sections}
+        activeId={activeSection?.path}
+        getId={(item) => item.path}
+        onSelect={(path) => navigate(`/management/${path}`)}
+        renderTab={renderSectionTab}
+        ariaLabel="Church management sections"
+      />
 
       <div className="church-management-content">
         <Routes>

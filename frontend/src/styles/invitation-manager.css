@@ -6,29 +6,6 @@
   padding: 20px;
 }
 
-.manager-header {
-  margin-bottom: 20px;
-  text-align: left;
-  padding: 1.25rem;
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-}
-
-.manager-header h1 {
-  font-size: 1.7rem;
-  color: var(--brand-navy);
-  margin: 0 0 0.35rem 0;
-}
-
-.manager-header p {
-  font-size: 0.98rem;
-  color: #64748b;
-  margin: 0;
-  line-height: 1.5;
-}
-
 .manager-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -432,14 +409,6 @@
 @media (max-width: 768px) {
   .invitation-manager {
     padding: 10px;
-  }
-
-  .manager-header h1 {
-    font-size: 1.45rem;
-  }
-
-  .manager-header {
-    padding: 1rem;
   }
 
   .card-header {

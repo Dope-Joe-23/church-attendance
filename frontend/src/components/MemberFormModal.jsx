@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import ToastNotice from './ToastNotice';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/components.css';
 
@@ -153,7 +154,7 @@ const MemberFormModal = ({
         </div>
 
         <form className="member-form-modal" onSubmit={handleSubmitWithValidation}>
-          {error && <div className="form-error">{error}</div>}
+          {error && <ToastNotice message={error} />}
           {contactMethodMissing && (
             <div className="form-warning">
               ⚠️ Non-visitor members must have at least one contact method (email or phone)

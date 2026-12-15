@@ -1,5 +1,6 @@
 import React from 'react';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/components.css';
 
 const ServiceFormModal = ({
@@ -25,7 +26,7 @@ const ServiceFormModal = ({
         </div>
 
         <form className="service-form-modal" onSubmit={onSubmit}>
-          {error && <div className="form-error">{error}</div>}
+          {error && <ToastNotice message={error} />}
 
           <div className="modal-body form-body">
             <div className="form-group full-width">

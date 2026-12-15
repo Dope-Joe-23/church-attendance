@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
+import ToastNotice from '../components/ToastNotice';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/pages.css';
 
@@ -123,7 +124,7 @@ const Login = ({ onLoginSuccess }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
-          {error && <div className="login-error">{error}</div>}
+          {error && <ToastNotice message={error} />}
 
           <div className="form-group">
             <label htmlFor="username">Username</label>

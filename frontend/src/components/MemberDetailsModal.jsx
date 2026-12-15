@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import apiClient from '../services/apiClient';
 import { serviceApi } from '../services/api';
+import notificationStore from '../context/store';
 import '../styles/components.css';
 
 const MemberDetailsModal = ({
@@ -191,7 +192,9 @@ const MemberDetailsModal = ({
 
   const displayStats = stats || memberStats;
   const displayContactLogs = contactLogs || memberContactLogs;
-  const handleLogContact = onOpenLogContact || (() => alert('Contact logging not available'));
+  const handleLogContact = onOpenLogContact || (() => {
+    notificationStore.showNotification('Contact logging is not available.', 'error');
+  });
 
   return (
     <div className="modal-overlay" onClick={onClose}>

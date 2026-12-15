@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/components.css';
 
 const AddServiceDateModal = ({
@@ -9,17 +10,13 @@ const AddServiceDateModal = ({
   onClose,
   error,
 }) => {
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedStartTime, setSelectedStartTime] = useState('');
-  const [selectedEndTime, setSelectedEndTime] = useState('');
+  const [selectedDate, setSelectedDate] = useState(() => (
+    isOpen ? new Date().toISOString().split('T')[0] : ''
+  ));
+  const [selectedStartTime, setSelectedStartTime] = useState(() => service?.start_time || '');
+  const [selectedEndTime, setSelectedEndTime] = useState(() => service?.end_time || '');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-
-  // Get today's date in YYYY-MM-DD format
-  const getTodayDate = () => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
-  };
 
   if (!isOpen || !service) return null;
 
@@ -49,24 +46,6 @@ const AddServiceDateModal = ({
     onClose();
   };
 
-  // Set defaults when modal opens (if not already set)
-  const handleOpenModal = () => {
-    if (!selectedDate) {
-      setSelectedDate(getTodayDate());
-      setSelectedStartTime(service.start_time || '');
-      setSelectedEndTime(service.end_time || '');
-    }
-  };
-
-  // Call handleOpenModal effect on mount
-  React.useEffect(() => {
-    if (isOpen && !selectedDate) {
-      setSelectedDate(getTodayDate());
-      setSelectedStartTime(service.start_time || '');
-      setSelectedEndTime(service.end_time || '');
-    }
-  }, [isOpen, service]);
-
   return (
     <div className="modal-overlay" onClick={handleClose}>
       <div className="modal-content form-modal" onClick={(e) => e.stopPropagation()}>
@@ -76,7 +55,7 @@ const AddServiceDateModal = ({
         </div>
 
         <form onSubmit={handleSubmit}>
-          {error && <div className="form-error">{error}</div>}
+          {error && <ToastNotice message={error} />}
 
           <div className="modal-body form-body">
             <div className="form-group full-width">

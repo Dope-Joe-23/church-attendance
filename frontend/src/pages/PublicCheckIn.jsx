@@ -4,6 +4,7 @@ import jsQR from 'jsqr';
 import { publicCheckinApi } from '../services/api';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ToastNotice from '../components/ToastNotice';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/checkin.css';
 
@@ -328,11 +329,11 @@ const PublicCheckIn = () => {
               {showForm && (
                 <>
                   {result && (
-                    <div className={`checkin-alert ${result.success ? 'checkin-alert-success' : 'checkin-alert-error'}`}>
-                      {result.success && <div className="checkin-success-badge">✅</div>}
-                      <strong>{result.title}</strong>
-                      <div>{result.message}</div>
-                    </div>
+                    <ToastNotice
+                      message={`${result.title}: ${result.message}`}
+                      type={result.success ? 'success' : 'error'}
+                      autoDismiss={false}
+                    />
                   )}
 
                   {!result?.success && (
@@ -402,7 +403,7 @@ const PublicCheckIn = () => {
                       )}
 
                       {cameraError && (
-                        <div className="checkin-alert checkin-alert-error" role="alert">{cameraError}</div>
+                        <ToastNotice message={cameraError} />
                       )}
 
                       {selectedMember && (

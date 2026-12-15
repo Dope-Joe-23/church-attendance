@@ -3,14 +3,13 @@ import {
   MdCall,
   MdEditNote,
   MdEmail,
-  MdFavoriteBorder,
   MdHistory,
   MdRefresh,
   MdSearch,
   MdSms,
 } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
-import { LoadingSpinner, PageHeading } from '../components';
+import { LoadingSpinner, ToastNotice } from '../components';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import LogContactModal from '../components/LogContactModal';
 import MemberDetailsModal from '../components/MemberDetailsModal';
@@ -134,29 +133,11 @@ const CareDashboard = () => {
 
   return (
     <div className="care-dashboard-new care-absentee-dashboard">
-      <PageHeading
-        eyebrow="Pastoral care"
-        title="Chronic absentees"
-        description={`Members absent from each of the ${threshold} most recent dated sessions.`}
-        icon={MdFavoriteBorder}
-        actions={(
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={fetchMembers}
-            disabled={loading}
-          >
-            {loading ? <InlineLoadingSpinner /> : <MdRefresh aria-hidden="true" />}
-            Refresh
-          </button>
-        )}
-      />
-
       {loading ? (
         <LoadingSpinner message="Loading chronic absentees..." compact />
       ) : loadError ? (
-        <div className="care-absentee-state care-absentee-error" role="alert">
-          <p>{loadError}</p>
+        <div className="care-absentee-state care-absentee-error">
+          <ToastNotice message={loadError} autoDismiss={false} />
           <button type="button" className="btn btn-secondary" onClick={fetchMembers}>
             Try again
           </button>
@@ -179,6 +160,15 @@ const CareDashboard = () => {
                 aria-label="Search chronic absentees"
               />
             </label>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={fetchMembers}
+              disabled={loading}
+            >
+              {loading ? <InlineLoadingSpinner /> : <MdRefresh aria-hidden="true" />}
+              Refresh
+            </button>
           </div>
 
           {filteredMembers.length === 0 ? (

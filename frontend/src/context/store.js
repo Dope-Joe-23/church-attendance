@@ -96,11 +96,13 @@ export const useAttendanceStore = create((set) => ({
     })),
 }));
 
+let nextNotificationId = 0;
+
 export const useNotificationStore = create((set) => ({
   notifications: [],
 
   showNotification: (message, type = 'info', autoDismiss = true) => {
-    const id = Date.now();
+    const id = `${Date.now()}-${++nextNotificationId}`;
     set((state) => ({
       notifications: [...state.notifications, { id, message, type }],
     }));

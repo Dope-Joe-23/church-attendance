@@ -13,6 +13,8 @@ import { ChurchSiteView } from './ChurchWebsite';
 import { churchSiteApi } from '../services/churchSiteApi';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ToastNotice from '../components/ToastNotice';
+import ResponsiveTabNavigation from '../components/ResponsiveTabNavigation';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import '../styles/church-website-admin.css';
 
@@ -233,8 +235,8 @@ const WebsiteField = ({ field, value, onChange, onUpload }) => {
           </label>
         )}
         {field.hint && <small>{field.hint}</small>}
-        {uploadError && <small className="website-editor-upload-error" role="alert">{uploadError}</small>}
-        {uploadWarning && <small className="website-editor-upload-warning" role="status">{uploadWarning}</small>}
+        {uploadError && <ToastNotice message={uploadError} />}
+        {uploadWarning && <ToastNotice message={uploadWarning} type="warning" />}
       </div>
     );
   }
@@ -277,8 +279,8 @@ const WebsiteField = ({ field, value, onChange, onUpload }) => {
           />
         </div>
         {field.hint && <small>{field.hint}</small>}
-        {uploadError && <small className="website-editor-upload-error" role="alert">{uploadError}</small>}
-        {uploadWarning && <small className="website-editor-upload-warning" role="status">{uploadWarning}</small>}
+        {uploadError && <ToastNotice message={uploadError} />}
+        {uploadWarning && <ToastNotice message={uploadWarning} type="warning" />}
       </div>
     );
   }
@@ -432,15 +434,22 @@ const ChurchWebsiteAdmin = () => {
   const selectedSection = editorSections.find((section) => section.id === activeSection);
   const repeatable = repeatableGroups[activeSection];
   const sectionFields = fieldGroups[activeSection] || [];
+  const renderEditorTab = ({ id, label, icon: Icon }) => (
+    <button
+      type="button"
+      key={id}
+      className={activeSection === id ? 'active' : ''}
+      aria-current={activeSection === id ? 'step' : undefined}
+      onClick={() => setActiveSection(id)}
+    >
+      {createElement(Icon, { size: 19, 'aria-hidden': true })}
+      <span>{label}</span>
+    </button>
+  );
 
   return (
     <div className="website-editor">
       <header className="website-editor-header">
-        <div>
-          <p className="website-editor-eyebrow">Church website</p>
-          <h1>Make it yours</h1>
-          <p>Update your public page and share what is happening in your church.</p>
-        </div>
         <div className="website-editor-actions">
           <button type="button" className="website-editor-button secondary" onClick={() => setIsPreviewing(true)}>
             Preview
@@ -473,31 +482,27 @@ const ChurchWebsiteAdmin = () => {
           {hasChanges ? 'Unsaved changes' : <><MdCheck aria-hidden="true" /> Draft saved</>}
         </span>
         {publishedAt && <span>Last published {new Date(publishedAt).toLocaleString()}</span>}
-        {statusMessage && <span className="website-editor-message">{statusMessage}</span>}
-        {errorMessage && <span className="website-editor-error" role="alert">{errorMessage}</span>}
+        {statusMessage && <ToastNotice message={statusMessage} type="success" />}
+        {errorMessage && <ToastNotice message={errorMessage} autoDismiss={false} />}
       </div>
 
       <div className="website-editor-layout">
-        <nav className="website-editor-sections" aria-label="Website editor sections">
-          {editorSections.map(({ id, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              className={activeSection === id ? 'active' : ''}
-              aria-current={activeSection === id ? 'step' : undefined}
-              onClick={() => setActiveSection(id)}
-            >
-              {createElement(Icon, { size: 19, 'aria-hidden': true })}
-              <span>{label}</span>
-            </button>
-          ))}
-          <div className="website-editor-tip">
-            <strong>Not live yet</strong>
-            <p>Save your changes as a draft, preview them, then publish when you're ready.</p>
-          </div>
-        </nav>
+        <ResponsiveTabNavigation
+          className="website-editor-sections"
+          items={editorSections}
+          activeId={activeSection}
+          onSelect={setActiveSection}
+          renderTab={renderEditorTab}
+          ariaLabel="Website editor sections"
+          desktopFooter={(
+            <div className="website-editor-tip">
+              <strong>Not live yet</strong>
+              <p>Save your changes as a draft, preview them, then publish when you're ready.</p>
+            </div>
+          )}
+        />
 
-        <section className="website-editor-panel">
+        <section className="website-editor-panel website-editor-panel--with-heading">
           <div className="website-editor-panel-heading">
             <div>
               <h2>{selectedSection.label}</h2>

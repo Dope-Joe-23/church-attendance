@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import '../styles/components.css';
 import apiClient from '../services/apiClient';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
+import ToastNotice from './ToastNotice';
 
 const QRCodeModal = ({ isOpen, member, onClose }) => {
   const qrImageRef = useRef(null);
@@ -267,10 +268,6 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
     }
   };
 
-  const clearMessage = () => {
-    setMessage({ type: '', text: '' });
-  };
-
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
@@ -289,18 +286,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
             <p className="member-id-display">Member ID: <strong>{member.member_id}</strong></p>
           </div>
         </div>
-        {message.text && (
-          <div className={`modal-message ${message.type}`}>
-            <p>{message.text}</p>
-            <button
-              className="modal-message-close"
-              onClick={clearMessage}
-              style={{ marginLeft: '10px', cursor: 'pointer' }}
-            >
-              ×
-            </button>
-          </div>
-        )}
+        {message.text && <ToastNotice message={message.text} type={message.type || 'info'} />}
         <div className="modal-footer">
           <div className="modal-actions-group">
             <div className="modal-actions-section">

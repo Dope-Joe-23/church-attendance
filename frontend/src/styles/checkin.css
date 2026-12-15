@@ -439,7 +439,7 @@
   width: 100%;
   min-height: 150px;
   padding: 12px;
-  border: 1px solid #d8d5e0;
+  border: 2px solid #7864b8;
   border-radius: 8px;
   font: inherit;
   resize: vertical;
@@ -464,15 +464,29 @@
   background: #fff;
 }
 
+.admin-checkin-location-panel {
+  border-color: #ded8eb;
+  background: linear-gradient(180deg, #fff, #fbfaff);
+}
+
 .admin-checkin-panel h3 {
   margin: 0 0 0.5rem;
   color: var(--gray-800, #1f2937);
+}
+
+.admin-checkin-location-panel h3 {
+  margin-bottom: 0.35rem;
+  font-size: 1.05rem;
 }
 
 .admin-checkin-panel > p {
   color: var(--gray-500, #6b7280);
   font-size: 0.88rem;
   line-height: 1.5;
+}
+
+.admin-checkin-location-panel > p {
+  margin: 0 0 1rem;
 }
 
 .admin-checkin-qr-image {
@@ -503,45 +517,138 @@
 .admin-checkin-controls select,
 .admin-checkin-radius input {
   padding: 0.5rem;
-  border: 1px solid var(--gray-300, #d1d5db);
+  border: 2px solid #7864b8;
   border-radius: 8px;
   background: #fff;
   color: var(--gray-800, #1f2937);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.admin-checkin-controls select:focus,
+.admin-checkin-radius input:focus {
+  border-color: var(--brand-navy);
+  outline: 3px solid rgb(36 16 106 / 10%);
+  outline-offset: 1px;
 }
 
 .admin-checkin-location-form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.85rem;
+  display: grid;
+  gap: 0.9rem;
+  width: 100%;
 }
 
 .admin-checkin-coordinates {
   display: grid;
-  gap: 0.35rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
   color: var(--gray-700, #374151);
+}
+
+.admin-checkin-coordinate {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #e7e2ef;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.admin-checkin-coordinate-label {
+  color: #777386;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-checkin-coordinate-value {
+  color: var(--brand-navy);
   font-size: 0.88rem;
   overflow-wrap: anywhere;
 }
 
+.admin-checkin-location-status {
+  width: fit-content;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.73rem;
+}
+
+.admin-checkin-location-status.is-configured {
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.admin-checkin-location-status.is-unconfigured {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.admin-checkin-location-status-note {
+  color: #777386;
+  font-size: 0.7rem;
+}
+
+.admin-checkin-location-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.admin-checkin-location-panel .admin-checkin-location-actions > .btn.admin-checkin-capture-button {
+  background: #e6e0f3;
+  color: var(--brand-navy);
+}
+
+.admin-checkin-location-panel .admin-checkin-location-actions > .btn.admin-checkin-capture-button:hover:not(:disabled) {
+  background: #dcd3ee;
+  color: var(--brand-navy);
+}
+
+.admin-checkin-location-actions > .btn {
+  display: inline-flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+}
+
 .admin-checkin-radius {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
   color: var(--gray-700, #374151);
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
-.admin-checkin-radius span {
+.admin-checkin-radius-heading {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 400;
+  align-items: baseline;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.admin-checkin-radius-heading small {
+  color: #777386;
+  font-size: 0.72rem;
+  font-weight: 500;
 }
 
 .admin-checkin-radius input {
-  width: 110px;
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-checkin-location-actions > .btn[type="submit"] {
+  grid-column: 1 / -1;
 }
 
 .admin-checkin-security-note {
@@ -554,6 +661,24 @@
 @media (max-width: 760px) {
   .admin-checkin-settings-grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-checkin-coordinates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-checkin-coordinate:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-checkin-coordinates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-checkin-coordinate:last-child {
+    grid-column: auto;
   }
 }
 

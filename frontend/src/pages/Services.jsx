@@ -1,31 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { serviceApi } from '../services/api';
 import { useServiceStore } from '../context/store';
-import { ServicesTable, ServiceFormModal, SessionsModal, AttendanceScanner, AttendanceReport, LoadingSpinner, ServiceCheckinQRModal, PageHeading } from '../components';
-import { LIST_BATCH_SIZE, sortByMostRecent } from '../utils/listPagination';
-import { MdAdd, MdEvent, MdSearch } from 'react-icons/md';
+import { ServiceFormModal, AttendanceScanner, AttendanceReport, LoadingSpinner, ServiceCheckinQRModal, AddServiceDateModal, ServiceNavigation } from '../components';
+import { sortByMostRecent } from '../utils/listPagination';
+import { MdAdd, MdAssessment, MdDelete, MdEdit, MdEvent, MdFactCheck, MdQrCode2, MdRepeat, MdSearch } from 'react-icons/md';
 import '../styles/pages.css';
 
 const Services = () => {
   const [showFormModal, setShowFormModal] = useState(false);
-  const [showSessionsModal, setShowSessionsModal] = useState(false);
   const [showAttendanceScanner, setShowAttendanceScanner] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  const [modalMode, setModalMode] = useState(null); // 'attendance' or 'report'
+  const [showAddDateModal, setShowAddDateModal] = useState(false);
   const [selectedServiceForSessions, setSelectedServiceForSessions] = useState(null);
   const [selectedSessionForAttendance, setSelectedSessionForAttendance] = useState(null);
   const [selectedSessionForReport, setSelectedSessionForReport] = useState(null);
   const [showCheckinQRModal, setShowCheckinQRModal] = useState(false);
   const [selectedServiceForQR, setSelectedServiceForQR] = useState(null);
-  const [sessionsList, setSessionsList] = useState([]);
-  const [visibleSessionCount, setVisibleSessionCount] = useState(LIST_BATCH_SIZE);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
   const [addDateError, setAddDateError] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [formError, setFormError] = useState(null);
   const [isSubmittingForm, setIsSubmittingForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [visibleServiceCount, setVisibleServiceCount] = useState(LIST_BATCH_SIZE);
+  const [activeServiceTab, setActiveServiceTab] = useState('one-time');
   const [formData, setFormData] = useState({
     name: '',
     date: '',
@@ -38,11 +34,7 @@ const Services = () => {
   });
   const { services, setServices, isLoading, setIsLoading } = useServiceStore();
 
-  useEffect(() => {
-    fetchServices();
-  }, []);
-
-  const fetchServices = async () => {
+  const fetchServices = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await serviceApi.getServices();
@@ -64,7 +56,11 @@ const Services = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [setIsLoading, setServices]);
+
+  useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -132,40 +128,7 @@ const Services = () => {
     }
   };
 
-  const handleViewSessions = async (service) => {
-    // For recurring parent services, fetch all instances and show sessions modal
-    if (service.is_recurring && !service.parent_service) {
-      setSelectedServiceForSessions(service);
-      setVisibleSessionCount(LIST_BATCH_SIZE);
-      setModalMode('attendance');
-      setSessionsLoading(true);
-      try {
-        // Filter instances from the services list where parent_service matches this service
-        const instances = services.filter(
-          (s) => s.parent_service === service.id
-        );
-        setSessionsList(sortByMostRecent(instances, 'date'));
-      } catch (error) {
-        console.error('Error fetching sessions:', error);
-      } finally {
-        setSessionsLoading(false);
-      }
-      setShowSessionsModal(true);
-    } else {
-      // For one-off services, directly open attendance scanner
-      // Add extra safety check: prevent scanner on parent recurring services
-      if (service.is_recurring && !service.parent_service && !service.date) {
-        alert(`"${service.name}" is a recurring service template. Please add sessions first or the system will automatically generate them.`);
-        return;
-      }
-      setSelectedSessionForAttendance(service);
-      setShowAttendanceScanner(true);
-    }
-  };
-
   const handleSelectSession = (session) => {
-    // Close SessionsModal and set up AttendanceScanner for the selected session
-    setShowSessionsModal(false);
     setSelectedSessionForAttendance(session);
     setShowAttendanceScanner(true);
   };
@@ -173,16 +136,7 @@ const Services = () => {
   const handleAddDateSubmit = async (serviceId, dateString, location = '', startTime = '', endTime = '') => {
     try {
       setAddDateError(null);
-      const response = await serviceApi.addServiceInstance(serviceId, dateString, location, startTime, endTime);
-      
-      // Get the newly created instance from the response
-      if (response && response.instance) {
-        setSessionsList((prevSessions) => {
-          const sessionsById = new Map(prevSessions.map((session) => [session.id, session]));
-          sessionsById.set(response.instance.id, response.instance);
-          return sortByMostRecent(Array.from(sessionsById.values()), 'date');
-        });
-      }
+      await serviceApi.addServiceInstance(serviceId, dateString, location, startTime, endTime);
     } catch (error) {
       console.error('Error adding service date:', error);
       const errorMsg = error.response?.data?.error || error.message || 'Failed to add date';
@@ -191,89 +145,22 @@ const Services = () => {
     }
   };
 
-  const handleSessionAdded = async (serviceId) => {
+  const handleSessionAdded = async () => {
     // Refresh services to update parent service counts
     await fetchServices();
   };
 
   const handleDeleteSession = async (sessionId) => {
+    if (!window.confirm('Are you sure you want to delete this session and its attendance records?')) {
+      return;
+    }
     try {
       await serviceApi.deleteService(sessionId);
-      // Remove from sessions list
-      setSessionsList((prevSessions) => prevSessions.filter((s) => s.id !== sessionId));
-      // Refresh services to update counts
       await fetchServices();
     } catch (error) {
       console.error('Error deleting session:', error);
       throw new Error(error.response?.data?.error || error.message || 'Failed to delete session');
     }
-  };
-
-  const handleViewCheckinQR = async (service) => {
-    // Recurring templates have no date — open the sessions list so the admin picks a session
-    if (service.is_recurring && !service.parent_service) {
-      setSelectedServiceForSessions(service);
-      setVisibleSessionCount(LIST_BATCH_SIZE);
-      setModalMode('checkin_qr');
-      setSessionsLoading(true);
-      try {
-        const instances = services.filter((s) => s.parent_service === service.id);
-        setSessionsList(sortByMostRecent(instances, 'date'));
-      } catch (error) {
-        console.error('Error fetching sessions:', error);
-      } finally {
-        setSessionsLoading(false);
-      }
-      setShowSessionsModal(true);
-    } else {
-      setSelectedServiceForQR(service);
-      setShowCheckinQRModal(true);
-    }
-  };
-
-  const handleCheckinQRSession = (session) => {
-    setShowSessionsModal(false);
-    setModalMode(null);
-    setSelectedServiceForQR(session);
-    setShowCheckinQRModal(true);
-  };
-
-  const handleViewReport = async (service) => {
-    // For recurring parent services, show sessions modal with report mode
-    if (service.is_recurring && !service.parent_service) {
-      setSelectedServiceForSessions(service);
-      setVisibleSessionCount(LIST_BATCH_SIZE);
-      setModalMode('report');
-      setSessionsLoading(true);
-      try {
-        // Filter instances from the services list where parent_service matches this service
-        const instances = services.filter(
-          (s) => s.parent_service === service.id
-        );
-        setSessionsList(sortByMostRecent(instances, 'date'));
-      } catch (error) {
-        console.error('Error fetching sessions:', error);
-      } finally {
-        setSessionsLoading(false);
-      }
-      setShowSessionsModal(true);
-    } else {
-      // For one-off services, directly open report modal
-      // Add extra safety check: prevent report on parent recurring services
-      if (service.is_recurring && !service.parent_service && !service.date) {
-        alert(`"${service.name}" is a recurring service template. Please add sessions first or the system will automatically generate them.`);
-        return;
-      }
-      setSelectedSessionForReport(service);
-      setShowReportModal(true);
-    }
-  };
-
-  const handleSelectSessionForReport = (session) => {
-    // Close SessionsModal and set up AttendanceReport for the selected session
-    setShowSessionsModal(false);
-    setSelectedSessionForReport(session);
-    setShowReportModal(true);
   };
 
   const resetForm = () => {
@@ -294,30 +181,119 @@ const Services = () => {
 
   const filteredServices = services.filter((service) => {
     const query = searchQuery.toLowerCase();
+    const matchesService = (candidate) => (
+      candidate.name.toLowerCase().includes(query) ||
+      (candidate.location && candidate.location.toLowerCase().includes(query)) ||
+      (candidate.description && candidate.description.toLowerCase().includes(query))
+    );
     return (
-      service.name.toLowerCase().includes(query) ||
-      (service.location && service.location.toLowerCase().includes(query)) ||
-      (service.description && service.description.toLowerCase().includes(query))
+      matchesService(service) ||
+      (!service.parent_service &&
+        services.some((session) =>
+          String(session.parent_service) === String(service.id) && matchesService(session)
+        ))
     );
   });
 
   const recentParentServices = sortByMostRecent(
     filteredServices.filter((service) => !service.parent_service)
   );
-  const visibleServices = recentParentServices.slice(0, visibleServiceCount);
-  const sessionsById = new Map(sessionsList.map((session) => [session.id, session]));
-  const recentSessions = sortByMostRecent(Array.from(sessionsById.values()), 'date');
-  const visibleSessions = recentSessions.slice(0, visibleSessionCount);
+  const recurringParentServices = recentParentServices.filter((service) => service.is_recurring);
+  const oneTimeParentServices = recentParentServices.filter((service) => !service.is_recurring);
+  const activeRecurringService = recurringParentServices.find(
+    (service) => String(service.id) === activeServiceTab
+  );
+  const visibleServiceSessions = activeRecurringService
+    ? sortByMostRecent(
+      services.filter((service) => String(service.parent_service) === String(activeRecurringService.id)),
+      'date'
+    )
+    : [];
+  const visibleOneTimeServices = oneTimeParentServices;
+  const serviceNavItems = [
+    { id: 'one-time', label: 'One-time services', count: oneTimeParentServices.length, icon: MdEvent },
+    ...recurringParentServices.map((service) => ({
+      id: String(service.id),
+      label: service.name,
+      count: services.filter((session) => String(session.parent_service) === String(service.id)).length,
+      icon: MdRepeat,
+    })),
+  ];
+
+  const formatServiceDate = (date) => date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'Date not set';
+  const formatServiceTime = (time) => time
+    ? new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : 'Time not set';
+
+  const renderServiceEntry = (service, isSession = false) => (
+    <article className="service-navigation-entry" key={service.id}>
+      <div className="service-navigation-entry-copy">
+        <div className="service-navigation-entry-title">
+          <h3>{service.name}</h3>
+          <span className={`service-type ${isSession || !service.is_recurring ? 'onetime' : 'recurring'}`}>
+            {isSession ? 'Session' : service.is_recurring ? 'Recurring' : 'One-time'}
+          </span>
+        </div>
+        <div className="service-navigation-entry-meta">
+          <span><MdEvent aria-hidden="true" /> {formatServiceDate(service.date)}</span>
+          <span>{formatServiceTime(service.start_time)}</span>
+          {service.location && <span>{service.location}</span>}
+        </div>
+        {service.description && <p>{service.description}</p>}
+      </div>
+      <div className="service-navigation-entry-actions">
+        <button type="button" className="btn btn-primary" onClick={() => handleSelectSession(service)}>
+          <MdFactCheck aria-hidden="true" /> Attendance
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            setSelectedSessionForReport(service);
+            setShowReportModal(true);
+          }}
+          aria-label={`View report for ${service.name}`}
+        >
+          <MdAssessment aria-hidden="true" /> Report
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            setSelectedServiceForQR(service);
+            setShowCheckinQRModal(true);
+          }}
+          aria-label={`Show check-in QR code for ${service.name}`}
+        >
+          <MdQrCode2 aria-hidden="true" /> QR
+        </button>
+        {isSession ? (
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => handleDeleteSession(service.id)}
+            aria-label={`Delete ${service.name}`}
+          >
+            <MdDelete aria-hidden="true" /> Delete
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => handleEdit(service)} aria-label={`Edit ${service.name}`}>
+              <MdEdit aria-hidden="true" /> Edit
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => handleDelete(service.id)} aria-label={`Delete ${service.name}`}>
+              <MdDelete aria-hidden="true" /> Delete
+            </button>
+          </>
+        )}
+      </div>
+    </article>
+  );
 
   return (
     <div className="services-page">
-      <PageHeading
-        eyebrow="Planning"
-        title="Services"
-        description="Plan gatherings, manage recurring sessions, and prepare check-in."
-        icon={MdEvent}
-      />
-
       {/* Search and Action Bar */}
       <div className="search-action-bar">
         <div className="search-box search-box-with-icon">
@@ -328,7 +304,6 @@ const Services = () => {
             placeholder="Search by service name, location, or description..."
             value={searchQuery}
             onChange={(e) => {
-              setVisibleServiceCount(LIST_BATCH_SIZE);
               setSearchQuery(e.target.value);
             }}
             className="search-input"
@@ -368,26 +343,22 @@ const Services = () => {
         isSubmitting={isSubmittingForm}
       />
 
-      <SessionsModal
-        key={selectedServiceForSessions?.id || 'sessions-modal'}
-        isOpen={showSessionsModal}
-        service={selectedServiceForSessions}
-        sessions={visibleSessions}
-        totalSessions={recentSessions.length}
-        onLoadMoreSessions={() => setVisibleSessionCount((count) => count + LIST_BATCH_SIZE)}
-        onSelectSession={modalMode === 'report' ? handleSelectSessionForReport : handleSelectSession}
-        onClose={() => {
-          setShowSessionsModal(false);
-          setModalMode(null);
-        }}
-        isLoading={sessionsLoading}
-        onAddDate={handleAddDateSubmit}
-        addDateError={addDateError}
-        onSessionAdded={handleSessionAdded}
-        onDeleteSession={handleDeleteSession}
-        onCheckinQR={handleCheckinQRSession}
-        mode={modalMode || 'attendance'}
-      />
+      {showAddDateModal && (
+        <AddServiceDateModal
+          isOpen={showAddDateModal}
+          service={selectedServiceForSessions}
+          onSubmit={async (...args) => {
+            await handleAddDateSubmit(...args);
+            setShowAddDateModal(false);
+            await handleSessionAdded();
+          }}
+          onClose={() => {
+            setShowAddDateModal(false);
+            setAddDateError(null);
+          }}
+          error={addDateError}
+        />
+      )}
 
       {/* Self Check-in QR Modal */}
       <ServiceCheckinQRModal
@@ -476,30 +447,72 @@ const Services = () => {
               <p>No services found matching "{searchQuery}"</p>
             </div>
           )}
-          <ServicesTable
-            services={visibleServices}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-            onSelect={handleViewSessions}
-            onReport={handleViewReport}
-            onCheckinQR={handleViewCheckinQR}
-          />
-          {recentParentServices.length > 0 && (
-            <div className="list-pagination" aria-live="polite">
-              <p className="list-pagination-count">
-                Showing {visibleServices.length} of {recentParentServices.length} services
-              </p>
-              {visibleServices.length < recentParentServices.length && (
-                <button
-                  type="button"
-                  className="btn btn-secondary load-more-button"
-                  onClick={() => setVisibleServiceCount((count) => count + LIST_BATCH_SIZE)}
-                >
-                  Load more services
-                </button>
+          <div className="service-navigation-layout">
+            <ServiceNavigation
+              items={serviceNavItems}
+              activeId={activeServiceTab}
+              onSelect={setActiveServiceTab}
+            />
+
+            <section className="service-navigation-content">
+              <div className="service-navigation-content-heading">
+                <div className="service-navigation-heading-copy">
+                  <span className="service-navigation-kicker">
+                    {activeServiceTab === 'one-time' ? 'Single gatherings' : 'Recurring service'}
+                  </span>
+                  <div className="service-navigation-title-row">
+                    <h2>{activeServiceTab === 'one-time' ? 'One-time services' : activeRecurringService?.name || 'Recurring service'}</h2>
+                    {activeRecurringService && (
+                      <div className="service-navigation-parent-actions">
+                        <button type="button" className="service-navigation-inline-action" onClick={() => handleEdit(activeRecurringService)}>
+                          <MdEdit size={14} aria-hidden="true" /> Edit service
+                        </button>
+                        <button
+                          type="button"
+                          className="service-navigation-inline-action"
+                          onClick={() => {
+                            setSelectedServiceForSessions(activeRecurringService);
+                            setAddDateError(null);
+                            setShowAddDateModal(true);
+                          }}
+                        >
+                          <MdAdd size={14} aria-hidden="true" /> Add session
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <p>
+                    {activeServiceTab === 'one-time'
+                      ? 'All one-time services are grouped here.'
+                      : 'Sessions belonging to this recurring service.'}
+                  </p>
+                </div>
+              </div>
+              {activeServiceTab === 'one-time' ? (
+                visibleOneTimeServices.length ? (
+                  <div className="service-navigation-entry-list">
+                    {visibleOneTimeServices.map((service) => renderServiceEntry(service))}
+                  </div>
+                ) : (
+                  <div className="service-navigation-empty">
+                    <MdEvent aria-hidden="true" />
+                    <strong>No one-time services yet</strong>
+                    <p>Add a one-time service to see it here.</p>
+                  </div>
+                )
+              ) : visibleServiceSessions.length ? (
+                <div className="service-navigation-entry-list">
+                  {visibleServiceSessions.map((session) => renderServiceEntry(session, true))}
+                </div>
+              ) : (
+                <div className="service-navigation-empty">
+                  <MdRepeat aria-hidden="true" />
+                  <strong>No sessions scheduled</strong>
+                  <p>Add a session date to this recurring service to get started.</p>
+                </div>
               )}
-            </div>
-          )}
+            </section>
+          </div>
         </>
       )}
     </div>

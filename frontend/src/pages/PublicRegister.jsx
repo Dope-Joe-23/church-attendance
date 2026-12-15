@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import apiClient from '../services/apiClient';
 import { useChurchIdentity } from '../context/ChurchIdentityContext';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
+import ToastNotice from '../components/ToastNotice';
 import '../styles/components.css';
 
 const DEPARTMENT_CHOICES = [
@@ -309,7 +310,7 @@ const PublicRegister = () => {
         <div className="register-card-body">
           <form onSubmit={handleSubmit} className="register-form">
             {result && !result.success && (
-              <div className="form-error">{result.message}</div>
+              <ToastNotice message={result.message} />
             )}
 
             {/* Row 1: Full Name | Phone */}

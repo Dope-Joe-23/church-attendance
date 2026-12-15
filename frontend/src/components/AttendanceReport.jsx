@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { attendanceApi } from '../services/api';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
+import ToastNotice from './ToastNotice';
+import notificationStore from '../context/store';
 import '../styles/components.css';
 
 // Mapping for class display names
@@ -33,7 +35,6 @@ const AttendanceReport = ({ service }) => {
   const [error, setError] = useState('');
   const [markingAbsent, setMarkingAbsent] = useState(false);
   const [unmarking, setUnmarking] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
   const [exportingCsv, setExportingCsv] = useState(false);
 
   useEffect(() => {
@@ -105,18 +106,13 @@ const AttendanceReport = ({ service }) => {
     }
 
     setMarkingAbsent(true);
-    setSuccessMessage('');
     try {
       const result = await attendanceApi.markAbsent(service.id);
-      setSuccessMessage(result.message);
-      // Refresh attendance data
-      setTimeout(() => {
-        fetchAttendance();
-        setSuccessMessage('');
-      }, 2000);
+      notificationStore.showNotification(result.message, 'success');
+      fetchAttendance();
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message || 'Failed to mark members as absent';
-      setSuccessMessage(`Error: ${errorMsg}`);
+      notificationStore.showNotification(`Failed to mark members as absent: ${errorMsg}`, 'error');
     } finally {
       setMarkingAbsent(false);
     }
@@ -136,8 +132,9 @@ const AttendanceReport = ({ service }) => {
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
+      notificationStore.showNotification('Attendance report exported successfully.', 'success');
     } catch (err) {
-      alert('Failed to export CSV. Please try again.');
+      notificationStore.showNotification('Failed to export CSV. Please try again.', 'error');
       console.error('CSV export error:', err);
     } finally {
       setExportingCsv(false);
@@ -154,18 +151,13 @@ const AttendanceReport = ({ service }) => {
     }
 
     setUnmarking(true);
-    setSuccessMessage('');
     try {
       const result = await attendanceApi.unmarkAttendance(service.id);
-      setSuccessMessage(result.message);
-      // Refresh attendance data
-      setTimeout(() => {
-        fetchAttendance();
-        setSuccessMessage('');
-      }, 2000);
+      notificationStore.showNotification(result.message, 'success');
+      fetchAttendance();
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message || 'Failed to unmark attendance';
-      setSuccessMessage(`Error: ${errorMsg}`);
+      notificationStore.showNotification(`Failed to unmark attendance: ${errorMsg}`, 'error');
     } finally {
       setUnmarking(false);
     }
@@ -186,7 +178,7 @@ const AttendanceReport = ({ service }) => {
   if (error) {
     return (
       <div className="report-container">
-        <p className="error">{error}</p>
+        <ToastNotice message={error} autoDismiss={false} />
       </div>
     );
   }
@@ -196,15 +188,6 @@ const AttendanceReport = ({ service }) => {
       <h2>Attendance Report</h2>
       {attendance && (
         <>
-          <div className="report-header">
-            <h3>{attendance.service.name}</h3>
-            <p>{new Date(attendance.service.date).toLocaleDateString()}</p>
-          </div>
-
-          {successMessage && (
-            <div className="success-message">{successMessage}</div>
-          )}
-
           {/* Main Statistics Section */}
           <div className="attendance-stats-section">
             <h4 className="section-title">📊 Attendance Statistics</h4>

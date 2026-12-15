@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { serviceApi } from '../services/api';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/checkin.css';
 
 const errorMessage = (error, fallback) =>
@@ -21,6 +22,7 @@ const CheckinSecuritySettings = () => {
     is_configured: false,
   });
   const [locationLoading, setLocationLoading] = useState(true);
+  const [capturingLocation, setCapturingLocation] = useState(false);
   const [locationSaving, setLocationSaving] = useState(false);
   const [locationError, setLocationError] = useState('');
   const [locationSuccess, setLocationSuccess] = useState('');
@@ -114,6 +116,7 @@ const CheckinSecuritySettings = () => {
       return;
     }
 
+    setCapturingLocation(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocation((current) => ({
@@ -122,6 +125,7 @@ const CheckinSecuritySettings = () => {
           longitude: coords.longitude,
         }));
         setLocationSuccess('Church coordinates captured. Save the settings to apply them.');
+        setCapturingLocation(false);
       },
       (error) => {
         const message = error.code === error.PERMISSION_DENIED
@@ -130,6 +134,7 @@ const CheckinSecuritySettings = () => {
             ? 'Getting the church location timed out. Try again outdoors.'
             : 'Could not determine this device’s location. Try again outdoors.';
         setLocationError(message);
+        setCapturingLocation(false);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
@@ -162,19 +167,13 @@ const CheckinSecuritySettings = () => {
 
   return (
     <section className="card admin-checkin-settings">
-      <div className="card-header">
-        <h2>Self Check-In Security</h2>
-      </div>
       <div className="card-body">
         <div className="admin-checkin-settings-grid">
           <section className="admin-checkin-panel">
             <h3>Shared verification QR</h3>
-            <p>
-              This church-wide QR is scanned after a member selects their profile. Rotating it
-              invalidates the previously printed code.
-            </p>
-            {qrError && <div className="checkin-alert checkin-alert-error" role="alert">{qrError}</div>}
-            {qrSuccess && <div className="checkin-alert checkin-alert-success" role="status">{qrSuccess}</div>}
+            <p>Members scan this QR after choosing their profile. Rotating it replaces the old code.</p>
+            {qrError && <ToastNotice message={qrError} />}
+            {qrSuccess && <ToastNotice message={qrSuccess} type="success" />}
             {qrLoading ? (
               <LoadingSpinner message="Loading verification QR..." />
             ) : verificationQR ? (
@@ -223,44 +222,59 @@ const CheckinSecuritySettings = () => {
             ) : null}
           </section>
 
-          <section className="admin-checkin-panel">
-            <h3>Church location and check-in range</h3>
-            <p>
-              Capture this device’s GPS position while at the church. Members must allow location
-              access and be within the saved range to check in.
-            </p>
-            {locationError && (
-              <div className="checkin-alert checkin-alert-error" role="alert">{locationError}</div>
-            )}
-            {locationSuccess && (
-              <div className="checkin-alert checkin-alert-success" role="status">{locationSuccess}</div>
-            )}
+          <section className="admin-checkin-panel admin-checkin-location-panel">
+            <h3>Church location</h3>
+            <p>Set the church location and check-in radius. Members must allow location and be nearby.</p>
+            {locationError && <ToastNotice message={locationError} />}
+            {locationSuccess && <ToastNotice message={locationSuccess} type="success" />}
             {locationLoading ? (
               <LoadingSpinner message="Loading church location..." />
             ) : (
               <form className="admin-checkin-location-form" onSubmit={handleSaveLocation}>
-                <div className="admin-checkin-coordinates">
-                  <span>
-                    Latitude: {location.latitude == null ? 'Not set' : Number(location.latitude).toFixed(6)}
-                  </span>
-                  <span>
-                    Longitude: {location.longitude == null ? 'Not set' : Number(location.longitude).toFixed(6)}
-                  </span>
-                  <span>
-                    Status: {location.is_configured ? 'Configured' : 'Not configured — self check-in is disabled'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleCaptureLocation}
-                  disabled={locationSaving}
+                <div
+                  className="admin-checkin-coordinates"
+                  role="group"
+                  aria-label="Current church location"
                 >
-                  Capture church GPS location
-                </button>
-                <label className="admin-checkin-radius">
-                  Allowed distance
-                  <span>
+                  <div className="admin-checkin-coordinate">
+                    <span className="admin-checkin-coordinate-label">Latitude</span>
+                    <strong className="admin-checkin-coordinate-value">
+                      {location.latitude == null ? 'Not set' : Number(location.latitude).toFixed(6)}
+                    </strong>
+                  </div>
+                  <div className="admin-checkin-coordinate">
+                    <span className="admin-checkin-coordinate-label">Longitude</span>
+                    <strong className="admin-checkin-coordinate-value">
+                      {location.longitude == null ? 'Not set' : Number(location.longitude).toFixed(6)}
+                    </strong>
+                  </div>
+                  <div className="admin-checkin-coordinate">
+                    <span className="admin-checkin-coordinate-label">Status</span>
+                    <strong className={`admin-checkin-location-status ${location.is_configured ? 'is-configured' : 'is-unconfigured'}`}>
+                      {location.is_configured ? 'Configured' : 'Not set'}
+                    </strong>
+                    {!location.is_configured && (
+                      <span className="admin-checkin-location-status-note">Check-in disabled</span>
+                    )}
+                  </div>
+                </div>
+                <div className="admin-checkin-location-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary admin-checkin-capture-button"
+                    onClick={handleCaptureLocation}
+                    disabled={locationSaving || capturingLocation}
+                    aria-busy={capturingLocation}
+                  >
+                    {capturingLocation ? (
+                      <><InlineLoadingSpinner /> Getting location…</>
+                    ) : 'Capture location'}
+                  </button>
+                  <label className="admin-checkin-radius">
+                    <span className="admin-checkin-radius-heading">
+                      <span>Check-in radius</span>
+                      <small>m (10–500)</small>
+                    </span>
                     <input
                       type="number"
                       min="10"
@@ -274,25 +288,24 @@ const CheckinSecuritySettings = () => {
                       required
                       disabled={locationSaving}
                     />
-                    meters (10–500)
-                  </span>
-                </label>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={locationSaving || location.latitude == null || location.longitude == null}
-                >
-                  {locationSaving ? (
-                    <> <InlineLoadingSpinner /> Saving…</>
-                  ) : 'Save location settings'}
-                </button>
+                  </label>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={locationSaving || capturingLocation || location.latitude == null || location.longitude == null}
+                  >
+                    {locationSaving ? (
+                      <> <InlineLoadingSpinner /> Saving…</>
+                    ) : 'Save location'}
+                  </button>
+                </div>
               </form>
             )}
           </section>
         </div>
         <p className="admin-checkin-security-note">
-          GPS is an approximate proximity check and can be spoofed. Keep the verification QR private
-          and use attendant review when a member cannot access location services.
+          Location is approximate and can be spoofed. Keep the QR private; review check-ins when
+          location is unavailable.
         </p>
       </div>
     </section>

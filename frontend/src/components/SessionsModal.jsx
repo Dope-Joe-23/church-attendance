@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FaChartBar, FaClipboardCheck, FaQrcode, FaTrash } from 'react-icons/fa';
 import InlineLoadingSpinner from './InlineLoadingSpinner';
 import LoadingSpinner from './LoadingSpinner';
+import ToastNotice from './ToastNotice';
 import '../styles/components.css';
 
 const SessionsModal = ({
@@ -262,9 +263,7 @@ const SessionsModal = ({
                   className="session-location-input"
                 />
                 {(localError || addDateError) && (
-                  <div className="form-error">
-                    {localError || addDateError}
-                  </div>
+                  <ToastNotice message={localError || addDateError} />
                 )}
                 <div className="form-actions">
                   <button
