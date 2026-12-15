@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.conf import settings
 from .models import (
     CareMessageConfiguration,
     ContactLog,
@@ -11,6 +12,7 @@ from .models import (
     MemberAbsenteeismAlert,
     MemberAbsenteeismMetric,
     MemberAlert,
+    MemberSelfCheckinLink,
 )
 from .serializers import (
     MemberSerializer, MemberListSerializer, MemberDetailSerializer, MemberAlertSerializer, 
@@ -250,6 +252,53 @@ class MemberViewSet(viewsets.ModelViewSet):
         if self.action == 'retrieve':
             return MemberDetailSerializer
         return MemberListSerializer
+
+    @action(
+        detail=True,
+        methods=['get', 'post', 'delete'],
+        url_path='self_checkin_link',
+        permission_classes=[IsAuthenticated],
+    )
+    def self_checkin_link(self, request, pk=None):
+        member = self.get_object()
+        link = MemberSelfCheckinLink.objects.filter(
+            member=member,
+            revoked_at__isnull=True,
+        ).first()
+
+        if request.method == 'GET':
+            response = Response({
+                'active': link is not None,
+                'updated_at': link.updated_at if link else None,
+            })
+            response['Cache-Control'] = 'no-store'
+            return response
+
+        if request.method == 'DELETE':
+            if link:
+                link.revoked_at = timezone.now()
+                link.save(update_fields=['revoked_at', 'updated_at'])
+            response = Response({'active': False})
+            response['Cache-Control'] = 'no-store'
+            return response
+
+        if member.is_visitor:
+            return Response(
+                {'error': 'Visitors cannot have self check-in links.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        link, token, replaced = MemberSelfCheckinLink.issue_for_member(member)
+        response = Response(
+            {
+                'url': f'{settings.FRONTEND_URL.rstrip("/")}/checkin/member/{token}',
+                'replaced': replaced,
+                'updated_at': link.updated_at,
+            },
+            status=status.HTTP_200_OK if replaced else status.HTTP_201_CREATED,
+        )
+        response['Cache-Control'] = 'no-store'
+        return response
     
     def create(self, request, *args, **kwargs):
         """

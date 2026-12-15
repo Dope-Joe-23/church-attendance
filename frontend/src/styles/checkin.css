@@ -224,6 +224,27 @@
   text-align: center;
 }
 
+.checkin-member-link-session {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  padding: 0.9rem;
+  border: 1px solid #e7e2ef;
+  border-radius: 12px;
+  background: #fbfaff;
+}
+
+.checkin-member-link-greeting {
+  margin: 0;
+  color: var(--gray-700, #374151);
+}
+
+.checkin-member-link-session > label {
+  color: var(--gray-700, #374151);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 /* "Is this you?" confirmation panel */
 .checkin-confirm {
   display: flex;

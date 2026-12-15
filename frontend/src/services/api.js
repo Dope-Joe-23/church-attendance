@@ -32,6 +32,21 @@ export const memberApi = {
     return response.data;
   },
 
+  getSelfCheckinLinkStatus: async (id) => {
+    const response = await apiClient.get(`/members/${id}/self_checkin_link/`);
+    return response.data;
+  },
+
+  createSelfCheckinLink: async (id) => {
+    const response = await apiClient.post(`/members/${id}/self_checkin_link/`);
+    return response.data;
+  },
+
+  revokeSelfCheckinLink: async (id) => {
+    const response = await apiClient.delete(`/members/${id}/self_checkin_link/`);
+    return response.data;
+  },
+
   getMemberByMemberId: async (memberId) => {
     const response = await apiClient.get(`/members/by_member_id/`, {
       params: { member_id: memberId },
@@ -271,6 +286,24 @@ export const publicCheckinApi = {
     const response = await apiClient.post('/public/checkin/', {
       token,
       member_id: memberId,
+      verification_code: verificationCode,
+      latitude: location.latitude,
+      longitude: location.longitude,
+    });
+    return response.data;
+  },
+
+  getMemberLinkInfo: async (memberToken) => {
+    const response = await apiClient.get('/public/checkin/member/', {
+      params: { token: memberToken },
+    });
+    return response.data;
+  },
+
+  checkInWithMemberLink: async (memberToken, serviceId, verificationCode, location) => {
+    const response = await apiClient.post('/public/checkin/member/', {
+      member_token: memberToken,
+      service_id: serviceId,
       verification_code: verificationCode,
       latitude: location.latitude,
       longitude: location.longitude,

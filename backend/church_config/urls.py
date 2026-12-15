@@ -20,7 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from .views import register_user, login_user
-from attendance.checkin_service import PublicCheckinView
+from attendance.checkin_service import PublicCheckinView, PublicMemberCheckinView
 from members.views import PublicMemberRegistrationView
 
 urlpatterns = [
@@ -32,6 +32,7 @@ urlpatterns = [
     path('api/members/', include('members.urls')),
     path('api/services/', include('services.urls')),
     path('api/attendance/', include('attendance.urls')),
+    path('api/public/checkin/member/', PublicMemberCheckinView.as_view(), name='member_public_checkin'),
     path('api/public/checkin/', PublicCheckinView.as_view(), name='public_checkin'),
     path('api/public/register/', PublicMemberRegistrationView.as_view(), name='public_member_registration'),
     path('api/site/', include('church_site.urls')),

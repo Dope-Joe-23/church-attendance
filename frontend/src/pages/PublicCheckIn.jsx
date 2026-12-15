@@ -52,10 +52,11 @@ const getDeviceLocation = () => new Promise((resolve, reject) => {
 
 const PublicCheckIn = () => {
   const { logo, churchName, location } = useChurchIdentity();
-  const { token } = useParams();
+  const { token, memberToken } = useParams();
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [selectedServiceId, setSelectedServiceId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -71,6 +72,11 @@ const PublicCheckIn = () => {
   const streamRef = useRef(null);
   const scanFrameRef = useRef(null);
   const processingScanRef = useRef(false);
+  const isMemberLink = Boolean(memberToken);
+  const selectedMemberForCheckin = isMemberLink ? info?.member : selectedMember;
+  const service = isMemberLink
+    ? info?.available_services?.find((session) => String(session.id) === selectedServiceId) || null
+    : info?.service || null;
 
   useEffect(() => {
     let cancelled = false;
@@ -79,8 +85,17 @@ const PublicCheckIn = () => {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await publicCheckinApi.getInfo(token);
-        if (!cancelled) setInfo(data);
+        const data = memberToken
+          ? await publicCheckinApi.getMemberLinkInfo(memberToken)
+          : await publicCheckinApi.getInfo(token);
+        if (!cancelled) {
+          setInfo(data);
+          setSelectedServiceId(
+            memberToken && data.available_services?.length
+              ? String(data.available_services[0].id)
+              : '',
+          );
+        }
       } catch (err) {
         if (!cancelled) {
           setInfo(null);
@@ -93,11 +108,11 @@ const PublicCheckIn = () => {
 
     load();
     return () => { cancelled = true; };
-  }, [token]);
+  }, [token, memberToken]);
 
   useEffect(() => {
     const query = searchQuery.trim();
-    if (!info || selectedMember || query.length < 2) return undefined;
+    if (isMemberLink || !info || selectedMember || query.length < 2) return undefined;
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -116,7 +131,7 @@ const PublicCheckIn = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, token, info, selectedMember]);
+  }, [searchQuery, token, info, selectedMember, isMemberLink]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -130,7 +145,12 @@ const PublicCheckIn = () => {
   }, []);
 
   const handleSubmit = useCallback(async (verificationCode) => {
-    if (!selectedMember || !verificationCode || processingScanRef.current) return;
+    if (
+      !selectedMemberForCheckin ||
+      (isMemberLink && !service) ||
+      !verificationCode ||
+      processingScanRef.current
+    ) return;
     processingScanRef.current = true;
     setScannerOpen(false);
     setCameraError(null);
@@ -138,12 +158,19 @@ const PublicCheckIn = () => {
     setResult(null);
     try {
       const location = await getDeviceLocation();
-      const data = await publicCheckinApi.checkIn(
-        token,
-        selectedMember.member_id,
-        verificationCode,
-        location,
-      );
+      const data = isMemberLink
+        ? await publicCheckinApi.checkInWithMemberLink(
+          memberToken,
+          service.id,
+          verificationCode,
+          location,
+        )
+        : await publicCheckinApi.checkIn(
+          token,
+          selectedMemberForCheckin.member_id,
+          verificationCode,
+          location,
+        );
       if (data.success) {
         setResult({
           success: true,
@@ -152,7 +179,7 @@ const PublicCheckIn = () => {
         });
         setSearchQuery('');
         setSearchResults([]);
-        setSelectedMember(null);
+        if (!isMemberLink) setSelectedMember(null);
       } else {
         setResult({
           success: false,
@@ -175,10 +202,20 @@ const PublicCheckIn = () => {
       processingScanRef.current = false;
       setSubmitting(false);
     }
-  }, [selectedMember, token]);
+  }, [
+    isMemberLink,
+    memberToken,
+    selectedMemberForCheckin,
+    service,
+    token,
+  ]);
 
   useEffect(() => {
-    if (!scannerOpen || !selectedMember) return undefined;
+    if (
+      !scannerOpen ||
+      !selectedMemberForCheckin ||
+      (isMemberLink && !service)
+    ) return undefined;
     let cancelled = false;
     let videoElement = null;
 
@@ -241,7 +278,7 @@ const PublicCheckIn = () => {
       streamRef.current = null;
       if (videoElement) videoElement.srcObject = null;
     };
-  }, [scannerOpen, selectedMember, handleSubmit]);
+  }, [scannerOpen, selectedMemberForCheckin, isMemberLink, service, handleSubmit]);
 
   const handleSelectMember = (member) => {
     setSelectedMember(member);
@@ -261,8 +298,29 @@ const PublicCheckIn = () => {
     setScannerOpen(false);
   };
 
-  const service = info?.service || null;
-  const showForm = info && info.valid && info.checkin_open && !info.attendance_taken;
+  const handleRefreshMemberSessions = async () => {
+    if (!memberToken) return;
+    setLoading(true);
+    setLoadError(null);
+    setResult(null);
+    try {
+      const data = await publicCheckinApi.getMemberLinkInfo(memberToken);
+      setInfo(data);
+      setSelectedServiceId(
+        data.available_services?.length ? String(data.available_services[0].id) : '',
+      );
+    } catch (error) {
+      setLoadError(
+        error.response?.data?.error || 'Unable to refresh your check-in sessions. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const showForm = isMemberLink
+    ? Boolean(info?.valid && service)
+    : Boolean(info?.valid && info.checkin_open && !info.attendance_taken);
 
   return (
     <div className="public-checkin-page">
@@ -270,11 +328,22 @@ const PublicCheckIn = () => {
         <div className="checkin-card-header">
           <span className="church-badge"><img src={logo} alt="" style={{height: '14px', verticalAlign: 'middle', marginRight: '4px', borderRadius: '2px'}} /> {churchName}</span>
           <h1>Self Check-In</h1>
-          <p>Find your profile, then scan the church verification QR</p>
+          <p>
+            {isMemberLink
+              ? 'Choose your service, then scan the church verification QR'
+              : 'Find your profile, then scan the church verification QR'}
+          </p>
         </div>
 
         <div className="checkin-card-body">
-          {loading && <div className="checkin-loading"><LoadingSpinner message="Loading service details..." compact /></div>}
+          {loading && (
+            <div className="checkin-loading">
+              <LoadingSpinner
+                message={isMemberLink ? 'Loading your check-in...' : 'Loading service details...'}
+                compact
+              />
+            </div>
+          )}
 
           {!loading && loadError && (
             <div className="checkin-error-state">
@@ -287,28 +356,77 @@ const PublicCheckIn = () => {
           {!loading && info && info.valid === false && (
             <div className="checkin-error-state">
               <div style={{ fontSize: '2.4rem' }}>⚠️</div>
-              <h2>Invalid check-in code</h2>
-              <p>{info.error || 'This QR code is no longer valid. Please scan the code posted at the church.'}</p>
+              <h2>{isMemberLink ? 'Invalid self check-in link' : 'Invalid check-in code'}</h2>
+              <p>
+                {info.error || (isMemberLink
+                  ? 'This member link is no longer valid. Ask an administrator for a replacement.'
+                  : 'This QR code is no longer valid. Please scan the code posted at the church.')}
+              </p>
             </div>
           )}
 
-          {!loading && info && info.valid && service && (
+          {!loading && info && info.valid && (service || isMemberLink) && (
             <>
-              <h2 className="checkin-service-name">{service.name}</h2>
-              <div className="checkin-service-meta">
-                <div className="checkin-meta-item full-width">
-                  <span className="label">Date</span>
-                  <span className="value">{formatDate(service.date)}</span>
+              {isMemberLink && (
+                <div className="checkin-member-link-session">
+                  <p className="checkin-member-link-greeting">
+                    Welcome, <strong>{info.member.full_name}</strong>
+                  </p>
+                  {info.available_services.length > 0 ? (
+                    <label htmlFor="checkin-service-select">Choose an open service</label>
+                  ) : null}
+                  {info.available_services.length > 0 && (
+                    <select
+                      id="checkin-service-select"
+                      className="checkin-id-input"
+                      value={selectedServiceId}
+                      onChange={(event) => {
+                        setSelectedServiceId(event.target.value);
+                        setResult(null);
+                        setCameraError(null);
+                        setScannerOpen(false);
+                      }}
+                    >
+                      {info.available_services.map((availableService) => (
+                        <option key={availableService.id} value={String(availableService.id)}>
+                          {availableService.name} · {formatDate(availableService.date)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {info.available_services.length === 0 && (
+                    <div className="checkin-alert checkin-alert-info">
+                      No sessions are open for check-in right now.
+                      <button
+                        type="button"
+                        className="checkin-another-btn"
+                        onClick={handleRefreshMemberSessions}
+                        disabled={loading}
+                      >
+                        Refresh sessions
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className="checkin-meta-item">
-                  <span className="label">Starts</span>
-                  <span className="value">{formatTime(service.start_time)}</span>
-                </div>
-                <div className="checkin-meta-item">
-                  <span className="label">Ends</span>
-                  <span className="value">{formatTime(service.end_time)}</span>
-                </div>
-                {service.location && (
+              )}
+
+              {service && (
+                <>
+                  <h2 className="checkin-service-name">{service.name}</h2>
+                  <div className="checkin-service-meta">
+                    <div className="checkin-meta-item full-width">
+                      <span className="label">Date</span>
+                      <span className="value">{formatDate(service.date)}</span>
+                    </div>
+                    <div className="checkin-meta-item">
+                      <span className="label">Starts</span>
+                      <span className="value">{formatTime(service.start_time)}</span>
+                    </div>
+                    <div className="checkin-meta-item">
+                      <span className="label">Ends</span>
+                      <span className="value">{formatTime(service.end_time)}</span>
+                    </div>
+                    {service.location && (
                   <div className="checkin-meta-item full-width">
                     <span className="label">Location</span>
                     <span className="value">📍 {service.location}</span>
@@ -316,14 +434,18 @@ const PublicCheckIn = () => {
                 )}
               </div>
 
-              {info.attendance_taken ? (
-                <div className="checkin-status-pill checkin-status-taken">
-                  ✋ Attendance has already been recorded for this service
-                </div>
-              ) : info.checkin_open ? (
-                <div className="checkin-status-pill checkin-status-open">🟢 Check-in is open</div>
-              ) : (
-                <div className="checkin-status-pill checkin-status-closed">🕐 {info.checkin_message}</div>
+                  {isMemberLink ? (
+                    <div className="checkin-status-pill checkin-status-open">🟢 Check-in is open</div>
+                  ) : info.attendance_taken ? (
+                    <div className="checkin-status-pill checkin-status-taken">
+                      ✋ Attendance has already been recorded for this service
+                    </div>
+                  ) : info.checkin_open ? (
+                    <div className="checkin-status-pill checkin-status-open">🟢 Check-in is open</div>
+                  ) : (
+                    <div className="checkin-status-pill checkin-status-closed">🕐 {info.checkin_message}</div>
+                  )}
+                </>
               )}
 
               {showForm && (
@@ -338,8 +460,10 @@ const PublicCheckIn = () => {
 
                   {!result?.success && (
                     <div className="checkin-tab-content">
-                      <label htmlFor="checkin-member-search">Search by name or Member ID</label>
-                      <div className="checkin-search-wrapper" ref={searchDropdownRef}>
+                      {!isMemberLink && (
+                        <>
+                          <label htmlFor="checkin-member-search">Search by name or Member ID</label>
+                          <div className="checkin-search-wrapper" ref={searchDropdownRef}>
                         <input
                           ref={searchInputRef}
                           id="checkin-member-search"
@@ -390,14 +514,20 @@ const PublicCheckIn = () => {
                           </div>
                         )}
                       </div>
+                        </>
+                      )}
 
-                      {selectedMember && (
+                      {selectedMemberForCheckin && (
                         <div className="checkin-confirm">
                           <div className="checkin-confirm-avatar">👤</div>
                           <div className="checkin-confirm-text">
-                            <p className="checkin-confirm-question">Selected profile</p>
-                            <p className="checkin-confirm-name">{selectedMember.full_name}</p>
-                            <p className="checkin-confirm-note">ID: {selectedMember.member_id}</p>
+                            <p className="checkin-confirm-question">
+                              {isMemberLink ? 'Checking in as' : 'Selected profile'}
+                            </p>
+                            <p className="checkin-confirm-name">{selectedMemberForCheckin.full_name}</p>
+                            {!isMemberLink && (
+                              <p className="checkin-confirm-note">ID: {selectedMemberForCheckin.member_id}</p>
+                            )}
                           </div>
                         </div>
                       )}
@@ -406,10 +536,12 @@ const PublicCheckIn = () => {
                         <ToastNotice message={cameraError} />
                       )}
 
-                      {selectedMember && (
+                      {selectedMemberForCheckin && (!isMemberLink || service) && (
                         <>
                           <p className="checkin-form-hint">
-                            Scan the shared verification QR posted at the church, then allow location access to confirm you are nearby. Your camera opens automatically after profile selection.
+                            {isMemberLink
+                              ? 'Scan the church QR and allow location access to confirm you are nearby.'
+                              : 'Scan the shared verification QR posted at the church, then allow location access to confirm you are nearby. Your camera opens automatically after profile selection.'}
                           </p>
                           {scannerOpen ? (
                             <div className="member-verification-scanner">
@@ -440,7 +572,7 @@ const PublicCheckIn = () => {
                           )}
                         </>
                       )}
-                      {!selectedMember && (
+                      {!isMemberLink && !selectedMember && (
                         <p className="checkin-form-hint">
                           Search by your name or any part of your Member ID, then select your profile.
                         </p>
@@ -449,14 +581,24 @@ const PublicCheckIn = () => {
                   )}
 
                   {result?.success && (
-                    <button type="button" className="checkin-another-btn" onClick={handleReset}>
-                      Check in another member
-                    </button>
+                    isMemberLink ? (
+                      <button
+                        type="button"
+                        className="checkin-another-btn"
+                        onClick={handleRefreshMemberSessions}
+                      >
+                        Refresh sessions
+                      </button>
+                    ) : (
+                      <button type="button" className="checkin-another-btn" onClick={handleReset}>
+                        Check in another member
+                      </button>
+                    )
                   )}
                 </>
               )}
 
-              {info.valid && !info.checkin_open && !info.attendance_taken && (
+              {!isMemberLink && info.valid && !info.checkin_open && !info.attendance_taken && (
                 <div className="checkin-alert checkin-alert-info">
                   Check-in for this service will open 30 minutes before the start time and
                   close shortly after the service ends.

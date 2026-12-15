@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import apiClient from '../services/apiClient';
-import { serviceApi } from '../services/api';
+import { memberApi, serviceApi } from '../services/api';
 import notificationStore from '../context/store';
 import '../styles/components.css';
 
@@ -11,18 +11,54 @@ const MemberDetailsModal = ({
   contactLogs,
   onClose,
   onOpenLogContact,
+  enableSelfCheckinLink = false,
 }) => {
   const [attendanceHistory, setAttendanceHistory] = useState([]);
   const [allServices, setAllServices] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [memberStats, setMemberStats] = useState(null);
   const [memberContactLogs, setMemberContactLogs] = useState([]);
+  const [selfCheckinLinkState, setSelfCheckinLinkState] = useState(null);
 
   useEffect(() => {
     if (isOpen && member) {
       fetchData();
     }
   }, [isOpen, member?.id]);
+
+  useEffect(() => {
+    const memberId = member?.id;
+    if (!enableSelfCheckinLink || !isOpen || !memberId) return undefined;
+
+    let cancelled = false;
+    memberApi.getSelfCheckinLinkStatus(memberId)
+      .then((data) => {
+        if (!cancelled) {
+          setSelfCheckinLinkState({
+            memberId,
+            active: data.active,
+            loading: false,
+            generating: false,
+            url: '',
+            error: '',
+          });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setSelfCheckinLinkState({
+            memberId,
+            active: false,
+            loading: false,
+            generating: false,
+            url: '',
+            error: error.response?.data?.error || 'Could not load the link status. Close and reopen this profile to retry.',
+          });
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [enableSelfCheckinLink, isOpen, member?.id]);
 
   const fetchData = async () => {
     try {
@@ -192,12 +228,109 @@ const MemberDetailsModal = ({
 
   const displayStats = stats || memberStats;
   const displayContactLogs = contactLogs || memberContactLogs;
+  const currentSelfCheckinLinkState = selfCheckinLinkState?.memberId === member.id
+    ? selfCheckinLinkState
+    : {
+      active: false,
+      loading: true,
+      generating: false,
+      url: '',
+      error: '',
+    };
   const handleLogContact = onOpenLogContact || (() => {
     notificationStore.showNotification('Contact logging is not available.', 'error');
   });
+  const handleGenerateSelfCheckinLink = async () => {
+    if (member.is_visitor || currentSelfCheckinLinkState.loading || currentSelfCheckinLinkState.error) return;
+    if (
+      currentSelfCheckinLinkState.active &&
+      !window.confirm('This replaces the current link and disables any previously shared link. Continue?')
+    ) {
+      return;
+    }
+
+    setSelfCheckinLinkState({
+      ...currentSelfCheckinLinkState,
+      memberId: member.id,
+      generating: true,
+      error: '',
+    });
+    try {
+      const data = await memberApi.createSelfCheckinLink(member.id);
+      setSelfCheckinLinkState({
+        memberId: member.id,
+        active: true,
+        loading: false,
+        generating: false,
+        url: data.url,
+        error: '',
+      });
+      try {
+        await navigator.clipboard.writeText(data.url);
+        notificationStore.showNotification('Self check-in link copied. Share it with the member.', 'success');
+      } catch {
+        notificationStore.showNotification('Link created. Copy it from the field below.', 'error');
+      }
+    } catch (error) {
+      const message = error.response?.data?.error || 'Could not create the self check-in link.';
+      setSelfCheckinLinkState({
+        ...currentSelfCheckinLinkState,
+        memberId: member.id,
+        generating: false,
+        error: message,
+      });
+      notificationStore.showNotification(message, 'error');
+    }
+  };
+  const handleCopySelfCheckinLink = async () => {
+    try {
+      await navigator.clipboard.writeText(currentSelfCheckinLinkState.url);
+      notificationStore.showNotification('Self check-in link copied.', 'success');
+    } catch {
+      notificationStore.showNotification('Could not access the clipboard. Select and copy the link below.', 'error');
+    }
+  };
+  const handleRevokeSelfCheckinLink = async () => {
+    if (!window.confirm('Revoke this self check-in link? Anyone using it will no longer be able to check in.')) {
+      return;
+    }
+    setSelfCheckinLinkState({
+      ...currentSelfCheckinLinkState,
+      memberId: member.id,
+      generating: true,
+      error: '',
+    });
+    try {
+      await memberApi.revokeSelfCheckinLink(member.id);
+      setSelfCheckinLinkState({
+        memberId: member.id,
+        active: false,
+        loading: false,
+        generating: false,
+        url: '',
+        error: '',
+      });
+      notificationStore.showNotification('Self check-in link revoked.', 'success');
+    } catch (error) {
+      const message = error.response?.data?.error || 'Could not revoke the self check-in link.';
+      setSelfCheckinLinkState({
+        ...currentSelfCheckinLinkState,
+        memberId: member.id,
+        generating: false,
+        error: message,
+      });
+      notificationStore.showNotification(message, 'error');
+    }
+  };
+  const handleClose = () => {
+    setSelfCheckinLinkState((current) => (
+      current?.memberId === member.id ? { ...current, url: '' } : current
+    ));
+    onClose();
+  };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={handleClose}>
       <div 
         className="modal-content member-details-modal" 
         onClick={(e) => e.stopPropagation()}
@@ -208,7 +341,7 @@ const MemberDetailsModal = ({
             <h2>{member.full_name}</h2>
             <p className="member-id">ID: {member.member_id}</p>
           </div>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <button className="modal-close" onClick={handleClose}>×</button>
         </div>
 
         {/* Modal Body - Scrollable */}
@@ -463,6 +596,74 @@ const MemberDetailsModal = ({
                 </div>
               </div>
             </div>
+
+            {enableSelfCheckinLink && (
+              <div className="info-row-container member-self-checkin-link-section">
+                <h4>Self check-in link</h4>
+                <p>Generate one personal link for this member to reuse at future services.</p>
+                {currentSelfCheckinLinkState.active && !currentSelfCheckinLinkState.url && (
+                  <p className="member-self-checkin-link-note">
+                    A link is already active. Replacing it will disable the previously shared link.
+                  </p>
+                )}
+                {currentSelfCheckinLinkState.error && (
+                  <p className="member-self-checkin-link-error" role="alert">
+                    {currentSelfCheckinLinkState.error}
+                  </p>
+                )}
+                <div className="member-self-checkin-link-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleGenerateSelfCheckinLink}
+                    disabled={
+                      member.is_visitor ||
+                      currentSelfCheckinLinkState.loading ||
+                      currentSelfCheckinLinkState.generating ||
+                      Boolean(currentSelfCheckinLinkState.error)
+                    }
+                  >
+                    {currentSelfCheckinLinkState.loading
+                      ? 'Checking link...'
+                      : currentSelfCheckinLinkState.generating
+                        ? 'Working...'
+                        : currentSelfCheckinLinkState.active
+                          ? 'Generate replacement'
+                          : member.is_visitor
+                            ? 'Unavailable for visitors'
+                            : 'Generate link'}
+                  </button>
+                  {currentSelfCheckinLinkState.active && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={handleRevokeSelfCheckinLink}
+                      disabled={currentSelfCheckinLinkState.generating}
+                    >
+                      Revoke link
+                    </button>
+                  )}
+                </div>
+                {currentSelfCheckinLinkState.url && (
+                  <div className="member-self-checkin-link-copy">
+                    <input
+                      type="text"
+                      aria-label="Self check-in link"
+                      value={currentSelfCheckinLinkState.url}
+                      readOnly
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={handleCopySelfCheckinLink}
+                    >
+                      Copy link
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Action Button - ROW */}
             <div className="info-row-container button-container">

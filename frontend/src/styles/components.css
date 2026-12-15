@@ -3239,6 +3239,55 @@
   width: 100%;
 }
 
+.member-self-checkin-link-section > p {
+  margin: 0 0 0.75rem;
+  color: #64748b;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.member-self-checkin-link-section .member-self-checkin-link-note {
+  color: #8a5a08;
+}
+
+.member-self-checkin-link-section .member-self-checkin-link-error {
+  color: #b42332;
+}
+
+.member-self-checkin-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.member-self-checkin-link-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.member-self-checkin-link-copy input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #d5d0e3;
+  border-radius: 8px;
+  color: #3d3657;
+  font: inherit;
+}
+
+@media (max-width: 480px) {
+  .member-self-checkin-link-actions > .btn,
+  .member-self-checkin-link-copy > .btn {
+    width: 100%;
+  }
+
+  .member-self-checkin-link-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Scrollbar Styling for Modal Body */
 .member-details-body::-webkit-scrollbar {
   width: 8px;

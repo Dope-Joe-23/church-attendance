@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 
 from .models import Attendance
 from .tasks import schedule_member_absenteeism_update
-from members.models import Member
+from members.models import Member, MemberSelfCheckinLink
 from services.models import CheckinLocation, CheckinVerificationQR, Service
 
 
@@ -267,6 +267,51 @@ def perform_checkin(member, service):
     }
 
 
+def validate_public_checkin_verification(data):
+    verification_code = (data.get('verification_code') or '').strip()
+    credential = CheckinVerificationQR.get_active()
+    if not verification_code or not secrets.compare_digest(
+        verification_code,
+        credential.token,
+    ):
+        return Response(
+            {
+                'valid': False,
+                'success': False,
+                'error': 'Scan the current church verification QR code to complete check-in.',
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
+def complete_public_checkin(service, member, data, verification_checked=False):
+    if not verification_checked:
+        verification_error = validate_public_checkin_verification(data)
+        if verification_error:
+            return verification_error
+
+    if is_template_service(service):
+        return Response(
+            {'valid': False, 'success': False, 'error': f'"{service.name}" has no scheduled session yet.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    is_open, message, _, _ = checkin_window_status(service)
+    if not is_open:
+        return Response(
+            {'valid': False, 'success': False, 'error': message, 'checkin_message': message},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    location_error = validate_church_proximity(data)
+    if location_error:
+        return location_error
+
+    _, http_status, payload = perform_checkin(member, service)
+    return Response(payload, status=http_status)
+
+
 class PublicCheckinRateThrottle(SimpleRateThrottle):
     """Per-IP throttle for submitting a self check-in."""
     scope = 'public_checkin'
@@ -397,41 +442,102 @@ class PublicCheckinView(APIView):
         if error:
             return error
 
-        verification_code = (request.data.get('verification_code') or '').strip()
-        credential = CheckinVerificationQR.get_active()
-        if not verification_code or not secrets.compare_digest(
-            verification_code,
-            credential.token,
-        ):
-            return Response(
-                {
-                    'valid': False,
-                    'success': False,
-                    'error': 'Scan the current church verification QR code to complete check-in.',
-                },
-                status=status.HTTP_403_FORBIDDEN
-            )
+        verification_error = validate_public_checkin_verification(request.data)
+        if verification_error:
+            return verification_error
 
         member, error = resolve_member(request.data.get('member_id'))
         if error:
             return error
 
-        if is_template_service(service):
-            return Response(
-                {'valid': False, 'success': False, 'error': f'"{service.name}" has no scheduled session yet.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        return complete_public_checkin(
+            service,
+            member,
+            request.data,
+            verification_checked=True,
+        )
 
-        is_open, message, _, _ = checkin_window_status(service)
-        if not is_open:
-            return Response(
-                {'valid': False, 'success': False, 'error': message, 'checkin_message': message},
-                status=status.HTTP_400_BAD_REQUEST
-            )
 
-        location_error = validate_church_proximity(request.data)
-        if location_error:
-            return location_error
+class PublicMemberCheckinView(PublicCheckinView):
+    """Public self check-in using a persistent, member-specific link."""
 
-        _, http_status, payload = perform_checkin(member, service)
-        return Response(payload, status=http_status)
+    def _no_store(self, response):
+        response['Cache-Control'] = 'no-store'
+        response['Pragma'] = 'no-cache'
+        return response
+
+    def _link_from_token(self, token):
+        link = MemberSelfCheckinLink.resolve_token(token)
+        if not link or link.member.is_visitor:
+            return None
+        return link
+
+    def get(self, request):
+        link = self._link_from_token(request.query_params.get('token'))
+        if not link:
+            return self._no_store(Response(
+                {'valid': False, 'error': 'This member check-in link is not valid or has been revoked.'},
+                status=status.HTTP_404_NOT_FOUND,
+            ))
+
+        today = timezone.localdate()
+        services = Service.objects.filter(
+            date__range=(today - timedelta(days=1), today + timedelta(days=1)),
+        ).order_by('date', 'start_time')
+        available_services = []
+        for service in services:
+            is_open, _, _, _ = checkin_window_status(service)
+            if not is_open:
+                continue
+            attendance_taken = Attendance.objects.filter(
+                service=service,
+                marked_by__in=['manual', 'auto'],
+            ).exists()
+            already_checked_in = Attendance.objects.filter(
+                member=link.member,
+                service=service,
+            ).exists()
+            if attendance_taken or already_checked_in:
+                continue
+            available_services.append({
+                'id': service.id,
+                'name': service.name,
+                'date': service.date,
+                'start_time': service.start_time,
+                'end_time': service.end_time,
+                'location': service.location,
+            })
+
+        return self._no_store(Response({
+            'valid': True,
+            'member': {'full_name': link.member.full_name},
+            'available_services': available_services,
+        }))
+
+    def post(self, request):
+        link = self._link_from_token(request.data.get('member_token'))
+        if not link:
+            return self._no_store(Response(
+                {'valid': False, 'success': False, 'error': 'This member check-in link is not valid or has been revoked.'},
+                status=status.HTTP_404_NOT_FOUND,
+            ))
+
+        raw_service_id = request.data.get('service_id')
+        try:
+            if isinstance(raw_service_id, bool):
+                raise ValueError
+            service_id = int(raw_service_id)
+        except (TypeError, ValueError):
+            return self._no_store(Response(
+                {'valid': False, 'success': False, 'error': 'Choose an available service to check in.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            ))
+
+        service = Service.objects.filter(pk=service_id).first()
+        if not service:
+            return self._no_store(Response(
+                {'valid': False, 'success': False, 'error': 'This service is not available.'},
+                status=status.HTTP_404_NOT_FOUND,
+            ))
+
+        return self._no_store(complete_public_checkin(service, link.member, request.data))

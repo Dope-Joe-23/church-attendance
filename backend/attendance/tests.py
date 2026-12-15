@@ -1,10 +1,11 @@
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from members.models import Member
+from members.models import Member, MemberSelfCheckinLink
 from services.models import CheckinLocation, CheckinVerificationQR, Service
 from attendance.models import Attendance
 
@@ -403,3 +404,164 @@ class PublicCheckInSubmitTests(APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('invalid location', resp.data['error'])
+
+
+class PublicMemberCheckInTests(APITestCase):
+    """Member-specific links reuse the public self check-in flow safely."""
+
+    def setUp(self):
+        self.member = Member.objects.create(
+            member_id='WIS-2026-0101',
+            full_name='Linked Member',
+        )
+        self.other_member = Member.objects.create(
+            member_id='WIS-2026-0102',
+            full_name='Other Member',
+        )
+        self.service = make_service()
+        self.verification_code = CheckinVerificationQR.get_active().token
+        CheckinLocation.objects.create(
+            latitude=5,
+            longitude=-0.2,
+            radius_meters=50,
+        )
+        self.admin = get_user_model().objects.create_user(
+            username='checkin-admin',
+            password='test-password',
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def create_link(self):
+        response = self.client.post(
+            f'/api/members/{self.member.id}/self_checkin_link/'
+        )
+        self.assertIn(response.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED))
+        return response.data['url'].rsplit('/', 1)[-1], response
+
+    def test_member_link_is_generated_as_a_hash_and_lists_open_sessions(self):
+        token, response = self.create_link()
+        link = MemberSelfCheckinLink.objects.get(member=self.member)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertNotEqual(link.token_hash, token)
+        self.assertEqual(link.token_hash, MemberSelfCheckinLink.hash_token(token))
+
+        info = self.client.get('/api/public/checkin/member/', {'token': token})
+        self.assertEqual(info.status_code, status.HTTP_200_OK)
+        self.assertEqual(info['Cache-Control'], 'no-store')
+        self.assertEqual(info.data['member']['full_name'], self.member.full_name)
+        self.assertEqual(
+            [service['id'] for service in info.data['available_services']],
+            [self.service.id],
+        )
+
+    def test_member_link_omits_completed_or_already_attended_sessions(self):
+        attended_service = make_service(name='Already Attended')
+        finalized_service = make_service(name='Finalized')
+        Attendance.objects.create(
+            member=self.member,
+            service=attended_service,
+            status='present',
+        )
+        Attendance.objects.create(
+            member=self.other_member,
+            service=finalized_service,
+            status='present',
+            marked_by='manual',
+        )
+        make_service(
+            name='Outside Check-in Window',
+            date=timezone.localdate() + timedelta(days=3),
+        )
+        token, _ = self.create_link()
+
+        info = self.client.get('/api/public/checkin/member/', {'token': token})
+
+        self.assertEqual(info.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [service['id'] for service in info.data['available_services']],
+            [self.service.id],
+        )
+
+    def test_member_link_checkin_uses_link_identity_not_submitted_member_id(self):
+        token, _ = self.create_link()
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            '/api/public/checkin/member/',
+            {
+                'member_token': token,
+                'service_id': self.service.id,
+                'member_id': self.other_member.member_id,
+                'verification_code': self.verification_code,
+                'latitude': 5,
+                'longitude': -0.2,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertTrue(Attendance.objects.filter(
+            member=self.member,
+            service=self.service,
+            status='present',
+        ).exists())
+        self.assertFalse(Attendance.objects.filter(
+            member=self.other_member,
+            service=self.service,
+        ).exists())
+
+    def test_reissuing_link_invalidates_the_previous_link(self):
+        old_token, _ = self.create_link()
+        new_token, response = self.create_link()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.get('/api/public/checkin/member/', {'token': old_token}).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.get('/api/public/checkin/member/', {'token': new_token}).status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_revoked_link_cannot_load_or_submit_checkin(self):
+        token, _ = self.create_link()
+        self.client.delete(f'/api/members/{self.member.id}/self_checkin_link/')
+        self.client.force_authenticate(user=None)
+
+        info = self.client.get('/api/public/checkin/member/', {'token': token})
+        response = self.client.post(
+            '/api/public/checkin/member/',
+            {
+                'member_token': token,
+                'service_id': self.service.id,
+                'verification_code': self.verification_code,
+                'latitude': 5,
+                'longitude': -0.2,
+            },
+            format='json',
+        )
+
+        self.assertEqual(info.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_link_management_requires_authentication_and_rejects_visitors(self):
+        self.client.force_authenticate(user=None)
+        unauthenticated = self.client.post(
+            f'/api/members/{self.member.id}/self_checkin_link/'
+        )
+        self.assertEqual(unauthenticated.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.admin)
+        visitor = Member.objects.create(
+            member_id='VISITOR-0103',
+            full_name='Visitor',
+            is_visitor=True,
+        )
+        response = self.client.post(
+            f'/api/members/{visitor.id}/self_checkin_link/'
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

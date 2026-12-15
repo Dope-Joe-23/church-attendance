@@ -9,6 +9,7 @@ from django.dispatch import receiver
 import secrets
 from datetime import timedelta
 from django.utils import timezone
+import hashlib
 
 
 class InvitationCode(models.Model):
@@ -259,6 +260,48 @@ def send_qr_code_on_creation(sender, instance, created, **kwargs):
             logger.info(f"QR code email sent to {instance.email}: {result}")
         except Exception as e:
             logger.error(f"Failed to send QR code email to {instance.email}: {str(e)}")
+
+
+class MemberSelfCheckinLink(models.Model):
+    """Revocable member-specific bearer credential for public self check-in."""
+
+    member = models.OneToOneField(
+        Member,
+        on_delete=models.CASCADE,
+        related_name='self_checkin_link',
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    @staticmethod
+    def hash_token(token):
+        return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+    @classmethod
+    def issue_for_member(cls, member):
+        token = secrets.token_urlsafe(32)
+        token_hash = cls.hash_token(token)
+        link, created = cls.objects.get_or_create(
+            member=member,
+            defaults={'token_hash': token_hash},
+        )
+        if not created:
+            link.token_hash = token_hash
+            link.revoked_at = None
+            link.save(update_fields=['token_hash', 'revoked_at', 'updated_at'])
+        return link, token, not created
+
+    @classmethod
+    def resolve_token(cls, token):
+        if not token or len(token) > 128:
+            return None
+        return (
+            cls.objects.select_related('member')
+            .filter(token_hash=cls.hash_token(token), revoked_at__isnull=True)
+            .first()
+        )
 
 
 class MemberAlert(models.Model):

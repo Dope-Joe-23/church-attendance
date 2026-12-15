@@ -114,8 +114,8 @@ const MembersTable = ({ members, onEdit, onDelete }) => {
                       type="button"
                       className="btn-icon details-icon"
                       onClick={() => handleViewDetails(member)}
-                      title="View Participation & Details"
-                      aria-label={`View details for ${member.full_name}`}
+                      title="View details and self check-in link"
+                      aria-label={`View details and self check-in link for ${member.full_name}`}
                     >
                       <MdVisibility aria-hidden="true" />
                     </button>
@@ -161,6 +161,7 @@ const MembersTable = ({ members, onEdit, onDelete }) => {
         isOpen={showDetailsModal}
         member={selectedMember}
         onClose={() => setShowDetailsModal(false)}
+        enableSelfCheckinLink
       />
     </>
   );

@@ -133,6 +133,7 @@ function AppContent() {
               path="/invitations"
               element={<ProtectedRoute element={<InvitationCodesPage />} />}
             />
+            <Route path="/checkin/member/:memberToken" element={<PublicCheckIn />} />
             <Route path="/checkin/:token" element={<PublicCheckIn />} />
             <Route path="/register-member" element={<PublicRegister />} />
             <Route path="*" element={<Navigate to="/" replace />} />
