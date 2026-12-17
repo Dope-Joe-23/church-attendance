@@ -1231,7 +1231,7 @@
 
 @media (min-width: 821px) {
   .church-site-hero-content {
-    top: clamp(-12rem, -18vh, -8rem);
+    top: clamp(2rem, 6vh, 5rem);
   }
 
   .church-site-kicker {
