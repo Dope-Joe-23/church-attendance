@@ -7,6 +7,7 @@ from cloudinary.exceptions import Error as CloudinaryError
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.db import transaction
 from django.utils import timezone
+from cloudinary_storage.storage import VideoMediaCloudinaryStorage
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -20,6 +21,8 @@ from .serializers import ChurchSiteContentSerializer, StrictSerializer
 
 logger = logging.getLogger(__name__)
 
+MAX_HERO_VIDEO_SIZE = 50 * 1024 * 1024
+
 
 class ChurchSiteImageUploadSerializer(StrictSerializer):
     image = serializers.ImageField()
@@ -28,6 +31,27 @@ class ChurchSiteImageUploadSerializer(StrictSerializer):
         if image.size > 10 * 1024 * 1024:
             raise serializers.ValidationError('Images must be 10 MB or smaller.')
         return image
+
+
+class ChurchSiteVideoUploadSerializer(StrictSerializer):
+    video = serializers.FileField()
+
+    def validate_video(self, video):
+        if video.size > MAX_HERO_VIDEO_SIZE:
+            raise serializers.ValidationError('Videos must be 50 MB or smaller.')
+
+        extension = video.name.rsplit('.', 1)[-1].lower() if '.' in video.name else ''
+        video.seek(0)
+        header = video.read(12)
+        video.seek(0)
+        is_valid_video = (
+            extension == 'mp4' and header[4:8] == b'ftyp'
+        ) or (
+            extension == 'webm' and header.startswith(b'\x1a\x45\xdf\xa3')
+        )
+        if not is_valid_video:
+            raise serializers.ValidationError('Upload a valid MP4 or WebM video.')
+        return video
 
 
 def normalize_site_content(content):
@@ -176,6 +200,68 @@ class ChurchSiteImageUploadView(APIView):
             image_url = request.build_absolute_uri(image_url)
 
         response_data = {'url': image_url}
+        if upload_warning:
+            response_data['warning'] = upload_warning
+        return Response(response_data, status=status.HTTP_201_CREATED)
+
+
+class ChurchSiteVideoUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        if (
+            not settings.DEBUG
+            and settings.DEFAULT_FILE_STORAGE == 'django.core.files.storage.FileSystemStorage'
+        ):
+            return Response(
+                {'detail': 'Configure persistent media storage, such as Cloudinary, before uploading website videos.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = ChurchSiteVideoUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        video_file = serializer.validated_data['video']
+        extension = video_file.name.rsplit('.', 1)[-1].lower()
+        storage_path = f'church_site/{uuid4().hex}.{extension}'
+        video_storage = (
+            VideoMediaCloudinaryStorage()
+            if settings.DEFAULT_FILE_STORAGE == 'cloudinary_storage.storage.MediaCloudinaryStorage'
+            else default_storage
+        )
+        upload_warning = ''
+
+        try:
+            storage_name = video_storage.save(storage_path, video_file)
+            video_url = video_storage.url(storage_name)
+        except CloudinaryError as error:
+            logger.warning('Cloudinary rejected a church website video upload: %s', error)
+            if not settings.DEBUG:
+                return Response(
+                    {
+                        'detail': (
+                            'Cloudinary rejected the video upload. Check that the account is active and '
+                            'the configured cloud name and API credentials belong to that account.'
+                        ),
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            video_file.seek(0)
+            local_storage = FileSystemStorage(
+                location=settings.MEDIA_ROOT,
+                base_url=settings.MEDIA_URL,
+            )
+            storage_name = local_storage.save(storage_path, video_file)
+            video_url = local_storage.url(storage_name)
+            upload_warning = (
+                'Cloudinary is unavailable; this video is stored locally for development only.'
+            )
+
+        if not urlparse(video_url).scheme:
+            video_url = request.build_absolute_uri(video_url)
+
+        response_data = {'url': video_url}
         if upload_warning:
             response_data['warning'] = upload_warning
         return Response(response_data, status=status.HTTP_201_CREATED)

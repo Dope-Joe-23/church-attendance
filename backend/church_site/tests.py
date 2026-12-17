@@ -40,6 +40,14 @@ class ChurchSiteContentApiTests(TestCase):
             content_type='image/png',
         )
 
+    @staticmethod
+    def mp4_upload():
+        return SimpleUploadedFile(
+            'hero.mp4',
+            b'\x00\x00\x00\x18ftypisom0000',
+            content_type='video/mp4',
+        )
+
     def test_public_page_reads_only_published_content(self):
         client = self.client_for()
         response = client.get('/api/site/public/')
@@ -51,6 +59,7 @@ class ChurchSiteContentApiTests(TestCase):
         old_content = default_site_content()
         old_content.pop('gallery_items')
         old_content.pop('history_image_url')
+        old_content.pop('hero_video_url')
         old_content['programs'] = [{
             'title': 'Sunday service',
             'date': '',
@@ -68,11 +77,13 @@ class ChurchSiteContentApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['draft']['gallery_items'], [])
         self.assertEqual(response.data['draft']['programs'][0]['image_url'], '')
+        self.assertEqual(response.data['draft']['hero_video_url'], '')
 
     def test_admin_can_save_draft_without_changing_published_content(self):
         client = self.client_for(self.admin)
         draft = default_site_content()
         draft['hero_title'] = 'A new welcome'
+        draft['hero_video_url'] = 'https://media.example.org/worship.mp4'
 
         response = client.put(
             '/api/site/editor/',
@@ -83,7 +94,21 @@ class ChurchSiteContentApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['draft']['hero_title'], 'A new welcome')
+        self.assertEqual(response.data['draft']['hero_video_url'], draft['hero_video_url'])
         self.assertEqual(public_response.data['content'], default_site_content())
+
+    def test_video_url_must_use_http_or_https(self):
+        draft = default_site_content()
+        draft['hero_video_url'] = 'javascript:alert(1)'
+
+        response = self.client_for(self.admin).put(
+            '/api/site/editor/',
+            draft,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('hero_video_url', response.data)
 
     def test_admin_can_publish_saved_draft(self):
         client = self.client_for(self.admin)
@@ -135,6 +160,11 @@ class ChurchSiteContentApiTests(TestCase):
         responses = [
             client.get('/api/site/editor/'),
             client.put('/api/site/editor/', draft, format='json'),
+            client.post(
+                '/api/site/editor/upload-video/',
+                {'video': self.mp4_upload()},
+                format='multipart',
+            ),
             client.post('/api/site/editor/publish/', {}, format='json'),
         ]
 
@@ -162,6 +192,44 @@ class ChurchSiteContentApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertIn('/media/church_site/', response.data['url'])
+
+    def test_admin_can_upload_a_hero_video(self):
+        with TemporaryDirectory() as media_root:
+            with override_settings(
+                DEBUG=True,
+                DEFAULT_FILE_STORAGE='django.core.files.storage.FileSystemStorage',
+                MEDIA_ROOT=media_root,
+                STORAGES={
+                    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                    'staticfiles': {
+                        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+                    },
+                },
+            ):
+                response = self.client_for(self.admin).post(
+                    '/api/site/editor/upload-video/',
+                    {'video': self.mp4_upload()},
+                    format='multipart',
+                )
+                saved_mp4_paths = list(Path(media_root).rglob('*.mp4'))
+
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('/media/church_site/', response.data['url'])
+        self.assertEqual(len(saved_mp4_paths), 1)
+
+    def test_invalid_hero_video_upload_is_rejected(self):
+        response = self.client_for(self.admin).post(
+            '/api/site/editor/upload-video/',
+            {'video': SimpleUploadedFile(
+                'hero.mp4',
+                b'not a video',
+                content_type='video/mp4',
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('video', response.data)
 
     def test_cloudinary_failure_falls_back_to_local_media_in_debug(self):
         with TemporaryDirectory() as media_root:

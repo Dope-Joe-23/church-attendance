@@ -8,8 +8,6 @@ import {
   MdLocationOn,
   MdMenu,
   MdPhone,
-  MdPlayArrow,
-  MdPause,
   MdChevronLeft,
   MdChevronRight,
   MdOpenInNew,
@@ -24,7 +22,7 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
   const { logo: publishedLogo } = useChurchIdentity();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
-  const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const [readyHeroVideoUrl, setReadyHeroVideoUrl] = useState('');
   const [galleryLightboxIndex, setGalleryLightboxIndex] = useState(null);
   const siteRef = useRef(null);
   const logo = content.logo_url || publishedLogo;
@@ -42,24 +40,16 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
     ...(content.hero_slides || []),
     content.hero_image_url,
   ].filter((imageUrl, index, allUrls) => imageUrl && allUrls.indexOf(imageUrl) === index);
+  const heroVideoUrl = content.hero_video_url || '';
+  const isHeroVideoReady = Boolean(heroVideoUrl && readyHeroVideoUrl === heroVideoUrl);
 
   useEffect(() => {
-    if (isHeroPaused || heroSlides.length < 2) return undefined;
+    if (heroSlides.length < 2) return undefined;
     const timer = window.setInterval(() => {
       setHeroSlideIndex((current) => (current + 1) % heroSlides.length);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [heroSlides.length, isHeroPaused]);
-
-  const showPreviousSlide = () => {
-    if (!heroSlides.length) return;
-    setHeroSlideIndex((current) => (current - 1 + heroSlides.length) % heroSlides.length);
-  };
-
-  const showNextSlide = () => {
-    if (!heroSlides.length) return;
-    setHeroSlideIndex((current) => (current + 1) % heroSlides.length);
-  };
+  }, [heroSlides.length]);
 
   useEffect(() => {
     if (galleryLightboxIndex === null) return undefined;
@@ -109,7 +99,7 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
   return (
     <div
       ref={siteRef}
-      className="church-site"
+      className={`church-site${preview ? ' is-preview' : ''}`}
       style={{
         '--site-primary': content.primary_color,
         '--site-accent': content.accent_color,
@@ -149,7 +139,14 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
       </header>
 
       <main>
-        <section className={`church-site-hero ${heroSlides.length ? 'has-image' : ''}`}>
+        <section
+          className={[
+            'church-site-hero',
+            heroSlides.length ? 'has-image' : '',
+            heroVideoUrl ? 'has-video' : '',
+            isHeroVideoReady ? 'video-ready' : '',
+          ].filter(Boolean).join(' ')}
+        >
           {heroSlides.length > 0 && (
             <div className="church-site-hero-slides" aria-label="Church highlights">
               {heroSlides.map((imageUrl, index) => (
@@ -163,49 +160,43 @@ const ChurchSiteView = ({ content, preview = false, onExitPreview }) => {
               ))}
             </div>
           )}
+          {heroVideoUrl && (
+            <video
+              key={heroVideoUrl}
+              className={`church-site-hero-video${isHeroVideoReady ? ' is-ready' : ''}`}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              poster={heroSlides[heroSlideIndex]}
+              aria-hidden="true"
+              tabIndex="-1"
+              onLoadStart={() => setReadyHeroVideoUrl('')}
+              onCanPlay={() => setReadyHeroVideoUrl(heroVideoUrl)}
+              onError={() => {
+                setReadyHeroVideoUrl('');
+                console.error('Unable to load hero background video; displaying the image fallback.');
+              }}
+            >
+              <source src={heroVideoUrl} />
+            </video>
+          )}
           <div className="church-site-hero-glow" aria-hidden="true" />
           <div className="church-site-hero-content">
             <p className="church-site-kicker"><span />{content.tagline || content.church_name}</p>
             <h1>{content.hero_title}</h1>
             <p className="church-site-hero-copy">{content.hero_body}</p>
+          </div>
+          <div className="church-site-hero-footer">
             <div className="church-site-hero-actions">
-              <a className="church-site-button church-site-button-light" href="#programs">
-                Plan a visit <MdArrowOutward aria-hidden="true" />
-              </a>
               <a className="church-site-text-link" href="#story">Discover our story</a>
             </div>
             <p className="church-site-location"><MdLocationOn aria-hidden="true" />{content.location}</p>
           </div>
-          <div className="church-site-hero-note">
-            <span className="church-site-note-mark">✳</span>
-            <span><strong>There is a place for you.</strong><small>Come as you are. Grow with us.</small></span>
-          </div>
-          {heroSlides.length > 1 && (
-            <div className="church-site-hero-controls" aria-label="Hero slideshow controls">
-              <button type="button" onClick={showPreviousSlide} aria-label="Previous slide">‹</button>
-              <div className="church-site-hero-dots">
-                {heroSlides.map((imageUrl, index) => (
-                  <button
-                    type="button"
-                    key={`dot-${imageUrl}-${index}`}
-                    className={index === heroSlideIndex ? 'active' : ''}
-                    aria-label={`Go to slide ${index + 1}`}
-                    aria-current={index === heroSlideIndex ? 'true' : undefined}
-                    onClick={() => setHeroSlideIndex(index)}
-                  />
-                ))}
-              </div>
-              <button type="button" onClick={showNextSlide} aria-label="Next slide">›</button>
-              <button
-                type="button"
-                className="church-site-hero-pause"
-                onClick={() => setIsHeroPaused((paused) => !paused)}
-                aria-label={isHeroPaused ? 'Play slideshow' : 'Pause slideshow'}
-              >
-                {isHeroPaused ? <MdPlayArrow aria-hidden="true" /> : <MdPause aria-hidden="true" />}
-              </button>
-            </div>
-          )}
+          <a className="church-site-button church-site-button-light church-site-visit-button" href="#programs">
+            Plan a visit <MdArrowOutward aria-hidden="true" />
+          </a>
         </section>
 
         <section className="church-site-programs church-site-section" id="programs">

@@ -25,6 +25,15 @@ export const churchSiteApi = {
     return response.data;
   },
 
+  async uploadVideo(file) {
+    const formData = new FormData();
+    formData.append('video', file);
+    const response = await apiClient.post('/site/editor/upload-video/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
   async publish() {
     const response = await apiClient.post('/site/editor/publish/');
     return response.data;

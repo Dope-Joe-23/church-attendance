@@ -31,7 +31,7 @@ const editorSections = [
 
 const sectionDescriptions = {
   identity: 'Set the name and details visitors see throughout your website.',
-  welcome: 'Write a warm introduction and choose an optional hero image.',
+  welcome: 'Write a warm introduction and choose an optional hero image or video.',
   programs: 'Share upcoming gatherings, services, and special programs with photos.',
   gallery: 'Choose photos that show the life and community of your church.',
   announcements: 'Post timely updates for your church community.',
@@ -51,6 +51,7 @@ const fieldGroups = {
     { name: 'hero_title', label: 'Welcome headline', required: true },
     { name: 'hero_body', label: 'Welcome message', type: 'textarea', rows: 4 },
     { name: 'hero_image_url', label: 'Hero background image', type: 'image', hint: 'Upload a JPEG, PNG, or WebP image, or paste a public image URL.' },
+    { name: 'hero_video_url', label: 'Hero background video', type: 'video', hint: 'Upload an MP4 or WebM up to 50 MB, or paste a direct public video URL. Videos play muted and loop; the hero image remains as a fallback.' },
     { name: 'hero_slides', label: 'Hero slideshow images', type: 'image-list', hint: 'Add two or more images to rotate automatically in the hero section.' },
   ],
   story: [
@@ -138,11 +139,12 @@ const getErrorMessage = (error) => {
   return 'The website could not be updated. Please try again.';
 };
 
-const WebsiteField = ({ field, value, onChange, onUpload }) => {
+const WebsiteField = ({ field, value, onChange, onUpload, onUploadVideo }) => {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadWarning, setUploadWarning] = useState('');
   const imageUrl = value || '';
+  const videoUrl = value || '';
 
   const updateImage = (nextValue) => {
     setUploadWarning('');
@@ -172,6 +174,77 @@ const WebsiteField = ({ field, value, onChange, onUpload }) => {
       setIsUploading(false);
     }
   };
+
+  const uploadVideo = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) {
+      setUploadError('Videos must be 50 MB or smaller.');
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError('');
+    setUploadWarning('');
+    try {
+      const uploaded = await onUploadVideo(file);
+      onChange(uploaded.url);
+      setUploadWarning(uploaded.warning || '');
+    } catch (error) {
+      console.error('Unable to upload hero background video:', error);
+      setUploadError(getErrorMessage(error));
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  if (field.type === 'video') {
+    return (
+      <div className="website-editor-field website-editor-video-field">
+        <span>{field.label}</span>
+        <div className="website-editor-video-control">
+          {videoUrl ? (
+            <video
+              className="website-editor-video-preview"
+              src={videoUrl}
+              controls
+              preload="metadata"
+              aria-label={`${field.label} preview`}
+            />
+          ) : (
+            <div className="website-editor-video-placeholder">No video selected</div>
+          )}
+          <div className="website-editor-image-actions">
+            <label className="website-editor-upload-button">
+              {isUploading ? 'Uploading…' : 'Upload video'}
+              <input
+                type="file"
+                accept="video/mp4,video/webm"
+                disabled={isUploading}
+                onChange={uploadVideo}
+              />
+            </label>
+            {videoUrl && (
+              <button type="button" className="website-editor-remove" onClick={() => onChange('')}>
+                Remove video
+              </button>
+            )}
+          </div>
+          <input
+            type="url"
+            aria-label={`${field.label} URL`}
+            value={videoUrl}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="Or paste a direct public video URL"
+          />
+        </div>
+        {field.hint && <small>{field.hint}</small>}
+        {uploadError && <ToastNotice message={uploadError} />}
+        {uploadWarning && <ToastNotice message={uploadWarning} type="warning" />}
+      </div>
+    );
+  }
 
   if (field.type === 'image-list') {
     const slides = Array.isArray(value) ? value : [];
@@ -375,6 +448,7 @@ const ChurchWebsiteAdmin = () => {
   };
 
   const uploadImage = (file) => churchSiteApi.uploadImage(file);
+  const uploadVideo = (file) => churchSiteApi.uploadVideo(file);
 
   const saveDraft = async () => {
     setIsSaving(true);
@@ -531,6 +605,7 @@ const ChurchWebsiteAdmin = () => {
                       value={item[field.name]}
                       onChange={(value) => updateItem(repeatable.fieldName, index, field.name, value)}
                       onUpload={uploadImage}
+                      onUploadVideo={uploadVideo}
                     />
                   ))}
                   <button type="button" className="website-editor-remove" onClick={() => removeItem(repeatable.fieldName, index)}>
@@ -548,6 +623,7 @@ const ChurchWebsiteAdmin = () => {
                   value={draft[field.name]}
                   onChange={(value) => updateField(field.name, value)}
                   onUpload={uploadImage}
+                  onUploadVideo={uploadVideo}
                 />
               ))}
             </div>

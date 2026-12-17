@@ -292,6 +292,33 @@
   background: #fbfaff;
 }
 
+.website-editor-video-control {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.7rem;
+  border: 1px solid #e8e4ed;
+  border-radius: 12px;
+  background: #fbfaff;
+}
+
+.website-editor-video-preview,
+.website-editor-video-placeholder {
+  display: grid;
+  width: 100%;
+  height: 190px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #21184a;
+  color: white;
+  object-fit: contain;
+}
+
+.website-editor-video-placeholder {
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
 .website-editor-image-preview,
 .website-editor-image-placeholder {
   display: grid;

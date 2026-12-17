@@ -1,6 +1,7 @@
 .church-site {
   --site-primary: #24106a;
   --site-accent: #f3c316;
+  position: relative;
   color: #25243a;
   background: #fbfaf8;
   font-family: var(--font-family-sans);
@@ -13,29 +14,26 @@
 }
 
 .church-site-header {
-  position: sticky;
+  position: absolute;
   z-index: 20;
   top: 0;
+  right: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 82px;
   padding: 0 clamp(1.25rem, 6vw, 6.5rem);
-  border-bottom: 1px solid rgba(36, 16, 106, 0.08);
-  background: rgba(251, 250, 248, 0.94);
-  backdrop-filter: blur(16px);
-  transition: background 220ms ease, box-shadow 220ms ease;
+  color: white;
 }
 
 .church-site-header::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 5%, color-mix(in srgb, var(--site-accent) 55%, transparent), transparent 95%);
-  content: '';
-  opacity: 0.6;
+  display: none;
+}
+
+.church-site.is-preview .church-site-header {
+  position: relative;
+  background: var(--site-primary);
 }
 
 .church-site-brand {
@@ -59,13 +57,13 @@
 }
 
 .church-site-brand strong {
-  color: var(--site-primary);
+  color: white;
   font-size: 0.95rem;
   line-height: 1.25;
 }
 
 .church-site-brand small {
-  color: #777386;
+  color: rgba(255, 255, 255, 0.72);
   font-size: 0.72rem;
 }
 
@@ -73,12 +71,19 @@
   display: flex;
   align-items: center;
   gap: clamp(1rem, 2.5vw, 2.3rem);
-  color: #5b5868;
+  color: rgba(255, 255, 255, 0.9);
   font-size: 0.87rem;
   font-weight: 600;
 }
 
 .church-site-nav a:not(.church-site-nav-cta):hover,
+.church-site-nav a:not(.church-site-nav-cta):focus-visible {
+  color: var(--site-accent);
+  text-decoration: underline;
+  text-decoration-color: var(--site-accent);
+  text-underline-offset: 6px;
+}
+
 .church-site-footer a:hover,
 .church-site-socials a:hover {
   color: var(--site-primary);
@@ -102,21 +107,35 @@
   display: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(255, 255, 255, 0.94);
   border-radius: 50%;
-  background: #f0eef5;
+  background: var(--site-primary);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.42);
+  color: white;
+  opacity: 0.72;
+  transition: opacity 160ms ease;
+}
+
+.church-site-menu-toggle:hover,
+.church-site-menu-toggle:focus-visible {
+  background: white;
   color: var(--site-primary);
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+  opacity: 1;
 }
 
 .church-site-hero {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: min(700px, calc(100svh - 82px));
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
   overflow: hidden;
-  padding: clamp(4rem, 8vw, 7.5rem) clamp(1.25rem, 9vw, 9rem);
+  padding: 8rem clamp(1.25rem, 9vw, 9rem) 10rem;
   background:
     radial-gradient(ellipse at 86% 16%, rgba(243, 195, 22, 0.14), transparent 31%),
     linear-gradient(118deg, rgba(19, 8, 71, 0.88) 0%, color-mix(in srgb, var(--site-primary) 86%, transparent) 60%, rgba(56, 38, 132, 0.55) 100%);
@@ -142,10 +161,31 @@
 .church-site-hero-slides {
   position: absolute;
   inset: 0;
+  z-index: 0;
+}
+
+.church-site-hero-video {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.church-site-hero-video.is-ready {
+  opacity: 0.72;
+}
+
+.church-site-hero.has-video.video-ready .church-site-hero-image {
+  opacity: 0;
 }
 
 .church-site-hero::after {
   position: absolute;
+  z-index: 2;
   inset: 0;
   background:
     linear-gradient(90deg, rgba(16, 7, 57, 0.72) 0%, rgba(26, 13, 82, 0.46) 58%, rgba(29, 15, 80, 0.08) 100%);
@@ -154,6 +194,7 @@
 
 .church-site-hero-glow {
   position: absolute;
+  z-index: 2;
   top: -19rem;
   right: -9rem;
   width: 44rem;
@@ -166,9 +207,27 @@
 
 .church-site-hero-content {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   max-width: 760px;
-  animation: church-hero-arrive 850ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.church-site-hero-content > .church-site-kicker,
+.church-site-hero-content > h1,
+.church-site-hero-content > .church-site-hero-copy {
+  opacity: 0;
+  animation: church-hero-text-arrive 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.church-site-hero-content > .church-site-kicker {
+  animation-delay: 80ms;
+}
+
+.church-site-hero-content > h1 {
+  animation-delay: 200ms;
+}
+
+.church-site-hero-content > .church-site-hero-copy {
+  animation-delay: 340ms;
 }
 
 .church-site-kicker,
@@ -186,7 +245,8 @@
 }
 
 .church-site-kicker {
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.72rem;
 }
 
 .church-site-kicker span {
@@ -198,28 +258,41 @@
 }
 
 .church-site-hero h1 {
-  max-width: 760px;
+  display: grid;
+  max-width: 620px;
   margin: 0;
-  font-size: clamp(3rem, 7vw, 6.3rem);
+  color: color-mix(in srgb, var(--site-accent) 65%, white);
+  font-size: clamp(2.2rem, 3.8vw, 3.5rem);
   font-weight: 650;
   letter-spacing: -0.065em;
   line-height: 0.99;
+  text-shadow: 0 4px 5px rgba(0, 0, 0, 0.7), 0 12px 20px rgba(0, 0, 0, 0.55);
   text-wrap: balance;
 }
 
 .church-site-hero-copy {
-  max-width: 570px;
+  width: 50%;
+  max-width: none;
   margin: 1.5rem 0 0;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: clamp(1rem, 1.6vw, 1.18rem);
-  line-height: 1.8;
+  box-sizing: border-box;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 3px solid var(--site-accent);
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
+  box-shadow: 0 12px 30px rgba(8, 4, 36, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.7;
 }
 
 .church-site-hero-actions {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  margin-top: 2rem;
+  margin-top: 0;
 }
 
 .church-site-button {
@@ -239,7 +312,7 @@
 }
 
 .church-site-button-light {
-  background: white;
+  background: var(--site-accent);
   color: var(--site-primary) !important;
 }
 
@@ -269,7 +342,7 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin: 2.6rem 0 0;
+  margin: 0;
   color: rgba(255, 255, 255, 0.68);
   font-size: 0.84rem;
 }
@@ -278,109 +351,23 @@
   color: var(--site-accent);
 }
 
-.church-site-hero-note {
+.church-site-hero-footer {
   position: absolute;
-  z-index: 2;
-  right: clamp(1.5rem, 8vw, 8rem);
-  bottom: 3.2rem;
+  z-index: 3;
+  right: calc(clamp(1.5rem, 8vw, 8rem) + 190px);
+  bottom: 1.5rem;
+  left: clamp(1.25rem, 9vw, 9rem);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  flex-direction: column;
   gap: 0.8rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(12px);
 }
 
-.church-site-note-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--site-accent);
-  color: var(--site-primary);
-  font-size: 1.3rem;
-}
-
-.church-site-hero-note strong,
-.church-site-hero-note small {
-  display: block;
-}
-
-.church-site-hero-note strong {
-  font-size: 0.85rem;
-}
-
-.church-site-hero-note small {
-  margin-top: 0.18rem;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.72rem;
-}
-
-.church-site-hero-controls {
+.church-site-visit-button {
   position: absolute;
-  z-index: 4;
+  z-index: 3;
   right: clamp(1.5rem, 8vw, 8rem);
-  bottom: 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(12, 6, 47, 0.42);
-  backdrop-filter: blur(14px);
-}
-
-.church-site-hero-controls button {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: white;
-  cursor: pointer;
-  font: inherit;
-  font-size: 1.35rem;
-  transition: background 160ms ease, color 160ms ease;
-}
-
-.church-site-hero-controls button:hover,
-.church-site-hero-controls button:focus-visible {
-  background: white;
-  color: var(--site-primary);
-  outline: none;
-}
-
-.church-site-hero-dots {
-  display: flex;
-  align-items: center;
-  gap: 0.28rem;
-  padding: 0 0.15rem;
-}
-
-.church-site-hero-dots button {
-  width: 7px;
-  height: 7px;
-  padding: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.48);
-  transition: width 220ms ease, background 220ms ease;
-}
-
-.church-site-hero-dots button.active {
-  width: 22px;
-  background: var(--site-accent);
-}
-
-.church-site-hero-controls .church-site-hero-pause {
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0 999px 999px 0;
-  font-size: 1rem;
+  bottom: 1.5rem;
 }
 
 .church-site-section {
@@ -1199,10 +1186,10 @@
   text-align: center;
 }
 
-@keyframes church-hero-arrive {
+@keyframes church-hero-text-arrive {
   from {
     opacity: 0;
-    transform: translateY(22px);
+    transform: translateY(14px);
   }
 
   to {
@@ -1242,6 +1229,24 @@
   }
 }
 
+@media (min-width: 821px) {
+  .church-site-hero-content {
+    top: clamp(-12rem, -18vh, -8rem);
+  }
+
+  .church-site-kicker {
+    font-size: 0.85rem;
+  }
+
+  .church-site-hero h1 {
+    font-size: clamp(3.2rem, 5.5vw, 5rem);
+  }
+
+  .church-site-hero-copy {
+    font-size: 1.25rem;
+  }
+}
+
 @media (max-width: 820px) {
   .church-site-header {
     min-height: 70px;
@@ -1261,9 +1266,10 @@
     align-items: stretch;
     gap: 0;
     padding: 0.6rem 1.25rem 1rem;
-    border-bottom: 1px solid #e8e4ef;
-    background: #fbfaf8;
-    box-shadow: 0 12px 20px rgba(31, 24, 60, 0.08);
+    border-radius: 0 0 16px 16px;
+    background: rgba(19, 8, 71, 0.96);
+    box-shadow: 0 12px 20px rgba(12, 6, 47, 0.2);
+    color: white;
   }
 
   .church-site-nav.open {
@@ -1275,31 +1281,35 @@
     padding: 0.8rem 0.2rem;
   }
 
+  .church-site-nav > a:not(.church-site-nav-cta):hover {
+    color: var(--site-accent);
+  }
+
   .church-site-nav .church-site-nav-cta {
     margin-top: 0.45rem;
     text-align: center;
   }
 
   .church-site-hero {
-    min-height: 640px;
-    padding: 5rem 1.5rem 8rem;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 7rem 1.5rem 10rem;
   }
 
   .church-site-hero h1 {
-    max-width: 620px;
-    font-size: clamp(3rem, 10vw, 5rem);
+    max-width: 560px;
+    font-size: clamp(2.3rem, 10vw, 3.5rem);
   }
 
-  .church-site-hero-note {
-    right: 1.5rem;
-    bottom: 1.5rem;
+  .church-site-hero-footer {
+    right: calc(1.5rem + 160px);
+    bottom: 1.25rem;
     left: 1.5rem;
-    width: fit-content;
   }
 
-  .church-site-hero-controls {
+  .church-site-visit-button {
     right: 1.5rem;
-    bottom: 7.2rem;
+    bottom: 1.25rem;
   }
 
   .church-site-footer-main {
@@ -1358,28 +1368,30 @@
   }
 
   .church-site-hero {
-    min-height: 620px;
+    min-height: 100vh;
+    min-height: 100svh;
     align-items: flex-start;
-    padding: 4rem 1.25rem 8rem;
+    padding: 7rem 1.25rem 11rem;
   }
 
   .church-site-hero h1 {
-    font-size: clamp(2.8rem, 13vw, 4.1rem);
+    max-width: 100%;
   }
 
   .church-site-hero-copy {
-    font-size: 0.98rem;
+    font-size: 1rem;
     line-height: 1.7;
   }
 
-  .church-site-hero-actions {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 1rem;
+  .church-site-hero-footer {
+    right: calc(1.25rem + 140px);
+    bottom: 1rem;
+    left: 1.25rem;
   }
 
-  .church-site-location {
-    margin-top: 1.7rem;
+  .church-site-visit-button {
+    right: 1.25rem;
+    bottom: 1rem;
   }
 
   .church-site-section {
@@ -1452,10 +1464,6 @@
     justify-content: flex-start;
   }
 
-  .church-site-hero-controls {
-    right: 1.25rem;
-    bottom: 6.8rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1470,5 +1478,13 @@
   .church-site.reveal-ready [data-reveal] {
     opacity: 1;
     transform: none;
+  }
+
+  .church-site-hero-content > .church-site-kicker,
+  .church-site-hero-content > h1,
+  .church-site-hero-content > .church-site-hero-copy {
+    opacity: 1;
+    transform: none;
+    animation: none;
   }
 }
