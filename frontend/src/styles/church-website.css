@@ -702,7 +702,7 @@
 
 .church-site-gallery-grid {
   display: grid;
-  grid-auto-rows: 220px;
+  grid-auto-rows: 300px;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.85rem;
 }
@@ -1331,7 +1331,7 @@
   }
 
   .church-site-gallery-grid {
-    grid-auto-rows: 240px;
+    grid-auto-rows: 300px;
   }
 
   .church-site-gallery-item,
@@ -1417,7 +1417,7 @@
   }
 
   .church-site-gallery-grid {
-    grid-auto-rows: 230px;
+    grid-auto-rows: 280px;
   }
 
   .church-site-gallery-item,
