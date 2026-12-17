@@ -4865,3 +4865,52 @@
     font-size: 0.57rem;
   }
 }
+
+@media (max-width: 767px) {
+  .app-main.with-sidebar .services-page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-main.with-sidebar .services-page .service-navigation-layout {
+    display: contents;
+  }
+
+  .app-main.with-sidebar .service-navigation-sidebar.service-nav-shell {
+    top: 60px;
+  }
+
+  .app-main.with-sidebar .services-page .service-nav-fixed-slot {
+    order: 1;
+  }
+
+  .app-main.with-sidebar .services-page > .search-action-bar {
+    order: 2;
+  }
+
+  .app-main.with-sidebar .services-page > .no-results {
+    order: 3;
+  }
+
+  .app-main.with-sidebar .services-page .service-navigation-content {
+    order: 4;
+    width: 100%;
+  }
+
+  .app-main.with-sidebar .attendance-navigator,
+  .app-main.with-sidebar .reports-navigation-layout {
+    row-gap: 0;
+  }
+
+  .app-main.with-sidebar .attendance-roster {
+    margin-top: 0.65rem;
+  }
+
+  .app-main.with-sidebar .reports-session-heading > .search-box {
+    order: -1;
+  }
+
+  .app-main.with-sidebar .reports-detail-panel {
+    margin-top: 0.65rem;
+  }
+}
