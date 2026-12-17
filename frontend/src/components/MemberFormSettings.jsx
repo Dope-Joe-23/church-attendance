@@ -34,6 +34,7 @@ const choiceFields = [
 const emptyConfig = {
   enabled_fields: [],
   required_fields: [],
+  member_id_prefix: 'MEM',
   options: {},
   selection_modes: {},
   custom_fields: [],
@@ -158,17 +159,27 @@ const MemberFormSettings = () => {
 
   const saveConfig = async () => {
     if (!draft) return;
+    const memberIdPrefix = (config.member_id_prefix || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{1,10}$/.test(memberIdPrefix)) {
+      setError('Use 1 to 10 letters or digits for the member ID prefix.');
+      return;
+    }
+
+    const updatedConfig = { ...config, member_id_prefix: memberIdPrefix };
     setSaving(true);
     setError('');
     setMessage('');
     try {
-      const updated = await churchSiteApi.saveDraft({ ...draft, member_form_config: config });
+      const updated = await churchSiteApi.saveDraft({ ...draft, member_form_config: updatedConfig });
       await churchSiteApi.publish();
       await refreshIdentity();
       setDraft(updated.draft);
+      setConfig(updatedConfig);
       setMessage('Member form settings saved and published.');
     } catch (saveError) {
-      setError(saveError.response?.data?.detail || 'Could not save member form settings.');
+      const responseData = saveError.response?.data;
+      const prefixError = responseData?.member_form_config?.member_id_prefix?.[0];
+      setError(prefixError || responseData?.detail || 'Could not save member form settings.');
     } finally {
       setSaving(false);
     }
@@ -196,6 +207,27 @@ const MemberFormSettings = () => {
 
       {message && <ToastNotice message={message} type="success" />}
       {error && <ToastNotice message={error} />}
+
+      <div className="member-form-id-prefix">
+        <label htmlFor="member-id-prefix">Member ID prefix</label>
+        <input
+          id="member-id-prefix"
+          type="text"
+          value={config.member_id_prefix || ''}
+          maxLength={10}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          aria-describedby="member-id-prefix-help"
+          onChange={(event) => updateConfig((current) => ({
+            ...current,
+            member_id_prefix: event.target.value.toUpperCase(),
+          }))}
+        />
+        <p id="member-id-prefix-help">
+          New IDs follow PREFIX-YYYY-0001. Existing member IDs will not change. Use 1 to 10 letters or digits.
+        </p>
+      </div>
 
       <ResponsiveTabNavigation
         className="member-form-subtabs"

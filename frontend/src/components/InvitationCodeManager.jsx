@@ -16,12 +16,14 @@ const InvitationCodeManager = () => {
   const [formMode, setFormMode] = useState('single'); // single or bulk
   const [singleForm, setSingleForm] = useState({
     email: '',
-    expires_at: ''
+    expires_at: '',
+    role: 'staff'
   });
   const [bulkForm, setBulkForm] = useState({
     count: 5,
     expires_at: '',
-    emails: ''
+    emails: '',
+    role: 'staff'
   });
   
   // Filters
@@ -76,11 +78,12 @@ const InvitationCodeManager = () => {
     try {
       const response = await apiClient.post('/members/invitations/', {
         email: singleForm.email || null,
-        expires_at: singleForm.expires_at
+        expires_at: singleForm.expires_at,
+        role: singleForm.role
       });
 
       setSuccess(`Code generated: ${response.data.code}`);
-      setSingleForm({ email: '', expires_at: '' });
+      setSingleForm({ email: '', expires_at: '', role: 'staff' });
       loadCodes();
       
       setTimeout(() => setSuccess(''), 5000);
@@ -104,11 +107,12 @@ const InvitationCodeManager = () => {
       const response = await apiClient.post('/members/invitations/generate_bulk/', {
         count: parseInt(bulkForm.count),
         expires_at: bulkForm.expires_at,
-        emails: emails.length > 0 ? emails : undefined
+        emails: emails.length > 0 ? emails : undefined,
+        role: bulkForm.role
       });
 
       setSuccess(`${response.data.count} codes generated successfully`);
-      setBulkForm({ count: 5, expires_at: '', emails: '' });
+      setBulkForm({ count: 5, expires_at: '', emails: '', role: 'staff' });
       loadCodes();
       
       setTimeout(() => setSuccess(''), 5000);
@@ -211,6 +215,19 @@ const InvitationCodeManager = () => {
                 </div>
 
                 <div className="form-group">
+                  <label htmlFor="single_role">Account Role *</label>
+                  <select
+                    id="single_role"
+                    value={singleForm.role}
+                    onChange={(e) => setSingleForm({ ...singleForm, role: e.target.value })}
+                    className="form-control"
+                  >
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
                   <label htmlFor="expires_at">Expires At *</label>
                   <input
                     id="expires_at"
@@ -272,6 +289,19 @@ const InvitationCodeManager = () => {
                   <small className="form-text text-muted">
                     Add one email per line, or leave empty for unrestricted codes.
                   </small>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="bulk_role">Account Role *</label>
+                  <select
+                    id="bulk_role"
+                    value={bulkForm.role}
+                    onChange={(e) => setBulkForm({ ...bulkForm, role: e.target.value })}
+                    className="form-control"
+                  >
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                  </select>
                 </div>
 
                 <div className="form-group">
@@ -352,6 +382,7 @@ const InvitationCodeManager = () => {
                     <tr>
                       <th>Code</th>
                       <th>Email</th>
+                      <th>Role</th>
                       <th>Status</th>
                       <th>Expires</th>
                       <th>Created By</th>
@@ -373,6 +404,7 @@ const InvitationCodeManager = () => {
                           </button>
                         </td>
                         <td>{code.email || '-'}</td>
+                        <td>{code.role === 'admin' ? 'Admin' : 'Staff'}</td>
                         <td>{getStatusBadge(code)}</td>
                         <td>
                           <small>{formatDate(code.expires_at)}</small>

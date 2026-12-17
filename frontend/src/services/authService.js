@@ -76,6 +76,26 @@ const authService = {
     return localStorage.getItem(AUTH_TOKEN_KEY);
   },
 
+  getRole() {
+    const token = this.getToken();
+    if (!token) return null;
+
+    try {
+      const encodedPayload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const paddedPayload = encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, '=');
+      const payload = JSON.parse(atob(paddedPayload));
+      if (typeof payload.is_staff !== 'boolean') return 'admin';
+      return payload.is_staff ? 'admin' : 'staff';
+    } catch (error) {
+      console.error('Unable to read account role from access token:', error);
+      return null;
+    }
+  },
+
+  isAdmin() {
+    return this.getRole() === 'admin';
+  },
+
   /**
    * Get stored refresh token
    */

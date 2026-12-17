@@ -6,22 +6,41 @@ from django.utils import timezone
 from django.utils.timezone import get_current_timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
-from .models import CareMessageConfiguration, Member
+from rest_framework_simplejwt.tokens import AccessToken
+from .models import CareMessageConfiguration, InvitationCode, Member
 import base64
 from rest_framework.test import APIRequestFactory
 from .views import MemberViewSet
 from attendance.models import Attendance
 from services.models import Service
+from church_site.defaults import default_site_content
+from church_site.models import ChurchSiteContent
 
 
 class QRCodeDataTests(TestCase):
     def test_qr_code_data_generated(self):
         # creating a member should automatically generate base64 QR data
         m = Member.objects.create(full_name="Test User")
+        self.assertRegex(m.member_id, rf'^MEM-{timezone.now().year}-\d{{4}}$')
         self.assertIsNotNone(m.qr_code_data)
         # ensure it's valid PNG base64
         decoded = base64.b64decode(m.qr_code_data)
         self.assertTrue(decoded.startswith(b"\x89PNG"))
+
+    def test_new_member_id_uses_published_custom_prefix(self):
+        content = default_site_content()
+        content['member_form_config']['member_id_prefix'] = 'YOUTH'
+        ChurchSiteContent.objects.create(
+            draft_content=content,
+            published_content=content,
+        )
+
+        member = Member.objects.create(full_name='Custom Prefix User')
+
+        self.assertEqual(
+            member.member_id,
+            f'YOUTH-{timezone.now().year}-0001',
+        )
 
     def test_qr_code_api_returns_base64(self):
         m = Member.objects.create(full_name="API User")
@@ -30,6 +49,9 @@ class QRCodeDataTests(TestCase):
         # use API client so URL routing matches actual endpoints
         from rest_framework.test import APIClient
         client = APIClient()
+        client.force_authenticate(
+            user=User.objects.create_user(username='qr-reader', password='testpass123')
+        )
         response = client.get(f'/api/members/{m.pk}/qr_code/')
         # The view is registered as a custom action on the router, 
         # so it's included via the simple router
@@ -39,7 +61,7 @@ class QRCodeDataTests(TestCase):
 
 class ChronicAbsenteeEndpointTests(APITestCase):
     def setUp(self):
-        user = User.objects.create_user(username='care-admin', password='testpass123')
+        user = User.objects.create_user(username='care-admin', password='testpass123', is_staff=True)
         self.client.force_authenticate(user=user)
 
     def test_endpoint_returns_members_absent_from_all_last_ten_sessions(self):
@@ -126,7 +148,11 @@ class ChronicAbsenteeEndpointTests(APITestCase):
 
 class CareWhatsAppMessageTests(APITestCase):
     def setUp(self):
-        user = User.objects.create_user(username='care-whatsapp-admin', password='testpass123')
+        user = User.objects.create_user(
+            username='care-whatsapp-admin',
+            password='testpass123',
+            is_staff=True,
+        )
         self.client.force_authenticate(user=user)
         self.now = timezone.make_aware(
             datetime(2026, 11, 29, 12, 0),
@@ -203,4 +229,92 @@ class CareWhatsAppMessageTests(APITestCase):
             )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class InvitationRoleTests(APITestCase):
+    def create_invitation(self, code, role):
+        return InvitationCode.objects.create(
+            code=code,
+            email=f'{code}@example.com',
+            role=role,
+            expires_at=timezone.now() + timedelta(days=1),
+        )
+
+    def registration_payload(self, username, email, code):
+        return {
+            'username': username,
+            'email': email,
+            'password': 'StrongPassword123!',
+            'password_confirm': 'StrongPassword123!',
+            'invitation_code': code,
+            'role': 'admin',
+        }
+
+    def test_staff_role_comes_from_invitation_not_registration_payload(self):
+        self.create_invitation('staff-invite', InvitationCode.Role.STAFF)
+
+        response = self.client.post(
+            '/api/auth/register/',
+            self.registration_payload('new-staff', 'staff-invite@example.com', 'staff-invite'),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(username='new-staff')
+        self.assertFalse(user.is_staff)
+        self.assertFalse(AccessToken(response.data['tokens']['access'])['is_staff'])
+
+        replay_response = self.client.post(
+            '/api/auth/register/',
+            self.registration_payload('staff-replay', 'staff-invite@example.com', 'staff-invite'),
+            format='json',
+        )
+        self.assertEqual(replay_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(User.objects.filter(username='staff-replay').exists())
+
+    def test_admin_role_is_granted_only_by_admin_invitation(self):
+        self.create_invitation('admin-invite', InvitationCode.Role.ADMIN)
+
+        response = self.client.post(
+            '/api/auth/register/',
+            self.registration_payload('new-admin', 'admin-invite@example.com', 'admin-invite'),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(username='new-admin')
+        self.assertTrue(user.is_staff)
+        self.assertTrue(AccessToken(response.data['tokens']['access'])['is_staff'])
+
+        login_response = self.client.post(
+            '/api/token/',
+            {'username': 'new-admin', 'password': 'StrongPassword123!'},
+            format='json',
+        )
+        self.assertEqual(login_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(AccessToken(login_response.data['access'])['is_staff'])
+
+    def test_admin_can_create_staff_or_admin_invitations(self):
+        admin = User.objects.create_user(username='invitation-admin', password='testpass123', is_staff=True)
+        self.client.force_authenticate(user=admin)
+        expires_at = (timezone.now() + timedelta(days=1)).isoformat()
+
+        for role in (InvitationCode.Role.STAFF, InvitationCode.Role.ADMIN):
+            response = self.client.post(
+                '/api/members/invitations/',
+                {'email': f'new-{role}@example.com', 'expires_at': expires_at, 'role': role},
+                format='json',
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(response.data['role'], role)
+
+    def test_staff_can_use_member_operations_but_not_admin_apis(self):
+        staff_user = User.objects.create_user(username='staff-user', password='testpass123')
+        self.client.force_authenticate(user=staff_user)
+
+        self.assertEqual(self.client.get('/api/members/').status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get('/api/members/invitations/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get('/api/members/care_message_config/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get('/api/site/editor/').status_code, status.HTTP_403_FORBIDDEN)
 

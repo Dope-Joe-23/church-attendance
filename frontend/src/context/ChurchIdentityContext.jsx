@@ -1,16 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import defaultLogo from '../assets/wis_logo.jpg';
+import defaultLogo from '../assets/church-placeholder.svg';
 import { churchSiteApi } from '../services/churchSiteApi';
 
 const ChurchIdentityContext = createContext(null);
 
 export const ChurchIdentityProvider = ({ children }) => {
   const [identity, setIdentity] = useState({
-    church_name: 'WIS Sunyani',
-    location: 'Sunyani, Bono Region, Ghana',
+    church_name: 'Your Church',
+    location: 'Your community',
     logo_url: '',
-    primary_color: '#24106a',
-    accent_color: '#f3c316',
+    primary_color: '#334155',
+    accent_color: '#d6a64f',
     member_form_config: null,
   });
 
@@ -19,11 +19,11 @@ export const ChurchIdentityProvider = ({ children }) => {
       const response = await churchSiteApi.getPublicSite();
       const content = response.content || {};
       setIdentity({
-        church_name: content.church_name || 'WIS Sunyani',
-        location: content.location || 'Sunyani, Bono Region, Ghana',
+        church_name: content.church_name || 'Your Church',
+        location: content.location || 'Your community',
         logo_url: content.logo_url || '',
-        primary_color: content.primary_color || '#24106a',
-        accent_color: content.accent_color || '#f3c316',
+        primary_color: content.primary_color || '#334155',
+        accent_color: content.accent_color || '#d6a64f',
         member_form_config: content.member_form_config || null,
       });
     } catch (error) {

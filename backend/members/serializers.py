@@ -474,6 +474,7 @@ class InvitationCodeSerializer(serializers.ModelSerializer):
             'id',
             'code',
             'email',
+            'role',
             'created_by',
             'created_by_username',
             'created_at',

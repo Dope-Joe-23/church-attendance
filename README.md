@@ -148,6 +148,11 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
+This creates a Django superuser for `/admin/`. To create an application Admin
+or Staff account, sign in to the app as an Admin, create an invitation with the
+desired role in Admin Office, then register using that invitation. Existing
+accounts retain their current full application access after the role migration.
+
 #### Start Backend Server
 
 ```bash

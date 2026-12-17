@@ -19,7 +19,7 @@ class ServiceCheckinQRTests(APITestCase):
     """Admin endpoints: GET /services/{id}/checkin_qr/ and POST rotate_checkin_token"""
 
     def setUp(self):
-        self.user = User.objects.create_user(username='admin', password='testpass123')
+        self.user = User.objects.create_user(username='admin', password='testpass123', is_staff=True)
         self.client.force_authenticate(user=self.user)
         self.service = Service.objects.create(
             name='Midweek Service',
@@ -80,6 +80,18 @@ class ServiceCheckinQRTests(APITestCase):
         self.client.force_authenticate(user=None)
         resp = self.client.get('/api/services/checkin_verification_qr/')
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_staff_can_use_service_qr_but_not_admin_checkin_settings(self):
+        staff_user = User.objects.create_user(username='operations-staff', password='testpass123')
+        self.client.force_authenticate(user=staff_user)
+
+        service_qr = self.client.get(f'/api/services/{self.service.id}/checkin_qr/')
+        verification_qr = self.client.get('/api/services/checkin_verification_qr/')
+        location_settings = self.client.get('/api/services/checkin_location/')
+
+        self.assertEqual(service_qr.status_code, status.HTTP_200_OK)
+        self.assertEqual(verification_qr.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(location_settings.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_verification_qr_is_global_and_can_rotate_period(self):
         first = self.client.get('/api/services/checkin_verification_qr/')
@@ -199,7 +211,7 @@ class ServiceCheckinQRTests(APITestCase):
 
 class CheckinLocationSettingsTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='admin', password='testpass123')
+        self.user = User.objects.create_user(username='admin', password='testpass123', is_staff=True)
         self.client.force_authenticate(user=self.user)
 
     def test_location_settings_default_to_unconfigured_and_50_meters(self):

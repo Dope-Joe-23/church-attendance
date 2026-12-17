@@ -21,6 +21,7 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
   const { logo, churchName } = useChurchIdentity();
   const location = useLocation();
   const navigate = useNavigate();
+  const isAdmin = authService.isAdmin();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [alertCount, setAlertCount] = useState(0);
 
@@ -73,7 +74,10 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
   };
 
   React.useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (!isAuthenticated || !isAdmin) {
+      setAlertCount(0);
+      return undefined;
+    }
 
     let active = true;
     const fetchChronicAbsenteeCount = async () => {
@@ -89,9 +93,9 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
     return () => {
       active = false;
     };
-  }, [isAuthenticated, location.pathname]);
+  }, [isAuthenticated, isAdmin, location.pathname]);
 
-  const navSections = [
+  const navSections = isAdmin ? [
     {
       label: 'Overview',
       items: [
@@ -115,6 +119,13 @@ const Sidebar = ({ isAuthenticated, onLogout, isCollapsed, onToggleCollapse }) =
       items: [
         { path: '/website', icon: MdPublic, label: 'Church Website' },
         { path: '/invitations', icon: MdAdminPanelSettings, label: 'Admin Office' },
+      ],
+    },
+  ] : [
+    {
+      label: 'Operations',
+      items: [
+        { path: '/management', icon: MdBusiness, label: 'Church Management' },
       ],
     },
   ];

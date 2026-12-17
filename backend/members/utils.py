@@ -10,22 +10,36 @@ import re
 
 def generate_sequential_member_id():
     """
-    Generate a sequential member ID in the format: WIS-YYYY-0001
-    
-    - WIS: Church prefix (static)
-    - YYYY: Current year
-    - 0001: Sequential number for the year (incremented for each new member)
-    
+    Generate a sequential member ID in the format: PREFIX-YYYY-0001.
+
     Returns:
-        str: Generated member ID (e.g., 'WIS-2026-0001')
+        str: Generated member ID (e.g., 'MEM-2026-0001')
     """
     from django.utils import timezone
+    from church_site.defaults import DEFAULT_MEMBER_ID_PREFIX
+    from church_site.models import ChurchSiteContent
     
     current_year = timezone.now().year
-    prefix = f"WIS-{current_year}-"
+    site_content = ChurchSiteContent.objects.only('published_content').first()
+    published_content = site_content.published_content if site_content else {}
+    if not isinstance(published_content, dict):
+        raise ValueError('Published church content must be an object.')
+
+    member_form_config = published_content.get('member_form_config', {})
+    if not isinstance(member_form_config, dict):
+        raise ValueError('Published member form settings must be an object.')
+
+    member_id_prefix = member_form_config.get('member_id_prefix', DEFAULT_MEMBER_ID_PREFIX)
+    if not isinstance(member_id_prefix, str):
+        raise ValueError('Published member ID prefix must be text.')
+    member_id_prefix = member_id_prefix.strip().upper()
+    if not re.fullmatch(r'[A-Z0-9]{1,10}', member_id_prefix):
+        raise ValueError('Published member ID prefix must contain 1 to 10 letters or digits.')
+
+    prefix = f"{member_id_prefix}-{current_year}-"
     
     # Get the highest sequence number for the current year
-    # Use regex to find all member IDs matching the pattern WIS-YYYY-XXXX
+    # Use the member ID prefix and year to find the current sequence.
     members_this_year = Member.objects.filter(
         member_id__startswith=prefix
     ).order_by('member_id')

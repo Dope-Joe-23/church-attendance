@@ -55,6 +55,13 @@ class ChurchSiteContentApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['content'], default_site_content())
 
+    def test_default_site_content_is_generic(self):
+        content = default_site_content()
+
+        self.assertEqual(content['church_name'], 'Your Church')
+        self.assertEqual(content['location'], 'Your community')
+        self.assertNotIn('WIS', repr(content))
+
     def test_existing_saved_content_gets_defaults_for_new_sections(self):
         old_content = default_site_content()
         old_content.pop('gallery_items')
@@ -110,6 +117,42 @@ class ChurchSiteContentApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('hero_video_url', response.data)
 
+    def test_member_id_prefix_must_be_alphanumeric(self):
+        draft = default_site_content()
+        draft['member_form_config']['member_id_prefix'] = 'new-church'
+
+        response = self.client_for(self.admin).put(
+            '/api/site/editor/',
+            draft,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('member_id_prefix', response.data['member_form_config'])
+
+    def test_admin_can_save_and_publish_member_id_prefix(self):
+        draft = default_site_content()
+        draft['member_form_config']['member_id_prefix'] = 'youth'
+
+        save_response = self.client_for(self.admin).put(
+            '/api/site/editor/',
+            draft,
+            format='json',
+        )
+        publish_response = self.client_for(self.admin).post(
+            '/api/site/editor/publish/',
+            {},
+            format='json',
+        )
+        public_response = self.client_for().get('/api/site/public/')
+
+        self.assertEqual(save_response.status_code, 200)
+        self.assertEqual(publish_response.status_code, 200)
+        self.assertEqual(
+            public_response.data['content']['member_form_config']['member_id_prefix'],
+            'YOUTH',
+        )
+
     def test_admin_can_publish_saved_draft(self):
         client = self.client_for(self.admin)
         draft = default_site_content()
@@ -130,10 +173,11 @@ class ChurchSiteContentApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(public_response.data['content']['hero_title'], 'Published welcome')
 
-    def test_authenticated_non_staff_user_can_edit_and_publish_website(self):
+    def test_staff_user_cannot_edit_or_publish_website(self):
         client = self.client_for(self.viewer)
         draft = default_site_content()
-        draft['hero_title'] = 'Updated by an app administrator'
+        original_title = draft['hero_title']
+        draft['hero_title'] = 'Unauthorized update'
 
         editor_response = client.get('/api/site/editor/')
         save_response = client.put(
@@ -148,10 +192,10 @@ class ChurchSiteContentApiTests(TestCase):
         )
         public_response = self.client_for().get('/api/site/public/')
 
-        self.assertEqual(editor_response.status_code, 200)
-        self.assertEqual(save_response.status_code, 200)
-        self.assertEqual(publish_response.status_code, 200)
-        self.assertEqual(public_response.data['content']['hero_title'], draft['hero_title'])
+        self.assertEqual(editor_response.status_code, 403)
+        self.assertEqual(save_response.status_code, 403)
+        self.assertEqual(publish_response.status_code, 403)
+        self.assertEqual(public_response.data['content']['hero_title'], original_title)
 
     def test_anonymous_users_cannot_edit_or_publish_website(self):
         client = self.client_for()

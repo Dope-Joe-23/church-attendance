@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
 import InlineLoadingSpinner from '../components/InlineLoadingSpinner';
 import ToastNotice from '../components/ToastNotice';
@@ -9,7 +9,8 @@ import '../styles/pages.css';
 const Login = ({ onLoginSuccess }) => {
   const { logo, churchName, location } = useChurchIdentity();
   const navigate = useNavigate();
-  const [isLogin, setIsLogin] = useState(true); // Toggle between login and register
+  const currentLocation = useLocation();
+  const [isLogin, setIsLogin] = useState(currentLocation.pathname !== '/register');
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -44,7 +45,7 @@ const Login = ({ onLoginSuccess }) => {
           onLoginSuccess();
         }
         // Navigate to dashboard
-        navigate('/dashboard');
+        navigate(authService.isAdmin() ? '/dashboard' : '/management/services');
       } else {
         // Registration
         if (formData.password !== formData.password_confirm) {
@@ -67,7 +68,7 @@ const Login = ({ onLoginSuccess }) => {
           onLoginSuccess();
         }
         // Navigate to dashboard
-        navigate('/dashboard');
+        navigate(authService.isAdmin() ? '/dashboard' : '/management/services');
       }
     } catch (err) {
       console.error(`${isLogin ? 'Login' : 'Registration'} error:`, err);
@@ -102,7 +103,7 @@ const Login = ({ onLoginSuccess }) => {
         <div className="login-header">
           <img className="login-logo" src={logo} alt={`${churchName} logo`} />
           <h1>{churchName}</h1>
-          <p>{isLogin ? 'Admin Login' : 'User Registration'}</p>
+          <p>{isLogin ? 'Staff & Admin Login' : 'Staff & Admin Registration'}</p>
         </div>
 
         {/* Mode Toggle */}
@@ -119,7 +120,7 @@ const Login = ({ onLoginSuccess }) => {
             className={`toggle-btn ${!isLogin ? 'active' : ''}`}
             onClick={() => setIsLogin(false)}
           >
-            Register
+            Staff/Admin Registration
           </button>
         </div>
 
@@ -253,7 +254,7 @@ const Login = ({ onLoginSuccess }) => {
 
         <div className="login-footer">
           <p>© 2026 {churchName}{location ? ` — ${location}` : ''}</p>
-          <p>{isLogin ? 'For admin access, please use your assigned credentials' : 'Create an account to access the system'}</p>
+          <p>{isLogin ? 'Use your assigned staff or admin credentials' : 'Register with the invitation code provided by an administrator'}</p>
         </div>
       </div>
     </div>

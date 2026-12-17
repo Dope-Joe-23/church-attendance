@@ -39,7 +39,7 @@ const QRCodeModal = ({ isOpen, member, onClose }) => {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 24px Arial';
       ctx.textAlign = 'center';
-      ctx.fillText('Membership Card - WIS', cardWidth / 2, 42);
+      ctx.fillText('Membership Card', cardWidth / 2, 42);
 
       // Member information section
       let yPos = 100;

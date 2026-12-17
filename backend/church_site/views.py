@@ -11,7 +11,7 @@ from cloudinary_storage.storage import VideoMediaCloudinaryStorage
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -108,7 +108,7 @@ class PublicChurchSiteView(APIView):
 
 
 class ChurchSiteEditorView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminUser]
 
     def get(self, request):
         site = get_site_content()
@@ -133,7 +133,7 @@ class ChurchSiteEditorView(APIView):
 
 
 class ChurchSiteImageUploadView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -206,7 +206,7 @@ class ChurchSiteImageUploadView(APIView):
 
 
 class ChurchSiteVideoUploadView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -268,7 +268,7 @@ class ChurchSiteVideoUploadView(APIView):
 
 
 class PublishChurchSiteView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminUser]
 
     def post(self, request):
         get_site_content()

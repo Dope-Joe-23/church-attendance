@@ -107,7 +107,7 @@ def send_qr_code_email(member):
                     
                     <p style="color: #666; font-size: 0.9em;">
                         Best regards,<br>
-                        <strong>WIS Administration</strong>
+                        <strong>Church Administration</strong>
                     </p>
                 </div>
             </body>
@@ -133,7 +133,7 @@ def send_qr_code_email(member):
         If you have any questions or need a new QR code, please contact us.
         
         Best regards,
-        WIS Administration
+        Church Administration
         """
         
         # Create email

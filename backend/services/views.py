@@ -1,6 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from django.db import transaction
 from datetime import date, timedelta
@@ -38,14 +38,12 @@ class ServiceViewSet(viewsets.ModelViewSet):
         restricted to authenticated admin users only.
         """
         if self.action in (
-            'checkin_qr',
-            'rotate_checkin_token',
             'checkin_verification_qr',
             'rotate_checkin_verification_qr',
             'checkin_location',
         ):
-            return [IsAuthenticated()]
-        return super().get_permissions()
+            return [IsAdminUser()]
+        return [IsAuthenticated()]
     
     def get_serializer_class(self):
         if self.action == 'retrieve':

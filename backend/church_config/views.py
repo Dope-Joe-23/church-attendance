@@ -1,13 +1,27 @@
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import transaction
 from members.models import InvitationCode
+
+
+class RoleTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token['is_staff'] = user.is_staff
+        return token
+
+
+class RoleTokenObtainPairView(TokenObtainPairView):
+    serializer_class = RoleTokenObtainPairSerializer
 
 
 @api_view(['POST'])
@@ -107,23 +121,33 @@ def register_user(request):
         )
 
     try:
-        # Create the user
-        user = User.objects.create_user(
-            username=username,
-            email=email,
-            password=password,
-            first_name=first_name,
-            last_name=last_name,
-            is_active=True
-        )
+        with transaction.atomic():
+            code_obj = InvitationCode.objects.select_for_update().get(pk=code_obj.pk)
+            if not code_obj.is_valid():
+                return Response(
+                    {'error': 'Invitation code has expired or already been used'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            if code_obj.email and code_obj.email.lower() != email:
+                return Response(
+                    {'error': f'This invitation code is only valid for {code_obj.email}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        # Mark invitation code as used
-        code_obj.mark_used(user)
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                is_active=True,
+                is_staff=code_obj.role == InvitationCode.Role.ADMIN,
+            )
+            code_obj.mark_used(user)
 
-        # Generate JWT tokens
-        refresh = RefreshToken.for_user(user)
-        access_token = str(refresh.access_token)
-        refresh_token = str(refresh)
+            refresh = RoleTokenObtainPairSerializer.get_token(user)
+            access_token = str(refresh.access_token)
+            refresh_token = str(refresh)
 
         return Response({
             'message': 'User registered successfully',
@@ -194,7 +218,7 @@ def login_user(request):
         )
 
     # Generate JWT tokens
-    refresh = RefreshToken.for_user(user)
+    refresh = RoleTokenObtainPairSerializer.get_token(user)
     access_token = str(refresh.access_token)
     refresh_token = str(refresh)
 

@@ -1,6 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.conf import settings
@@ -79,7 +79,7 @@ class InvitationCodeViewSet(viewsets.ModelViewSet):
     
     queryset = InvitationCode.objects.all()
     serializer_class = InvitationCodeSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminUser]
     
     def get_queryset(self):
         """Only authenticated users can see invitation codes, ordered by creation date"""
@@ -123,6 +123,7 @@ class InvitationCodeViewSet(viewsets.ModelViewSet):
         count = request.data.get('count', 1)
         emails = request.data.get('emails', [])
         expires_at_str = request.data.get('expires_at')
+        role = request.data.get('role', InvitationCode.Role.STAFF)
         
         if not expires_at_str:
             return Response(
@@ -133,6 +134,12 @@ class InvitationCodeViewSet(viewsets.ModelViewSet):
         if count < 1 or count > 100:
             return Response(
                 {'error': 'count must be between 1 and 100'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if role not in InvitationCode.Role.values:
+            return Response(
+                {'error': 'role must be staff or admin'},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
@@ -155,6 +162,7 @@ class InvitationCodeViewSet(viewsets.ModelViewSet):
             invitation = InvitationCode.objects.create(
                 code=InvitationCode.generate_code(),
                 email=email,
+                role=role,
                 created_by=request.user,
                 expires_at=expires_at
             )
@@ -166,7 +174,7 @@ class InvitationCodeViewSet(viewsets.ModelViewSet):
             'codes': serializer.data
         }, status=status.HTTP_201_CREATED)
     
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def validate(self, request):
         """
         Validate an invitation code without using it.
@@ -247,6 +255,11 @@ class MemberViewSet(viewsets.ModelViewSet):
     
     queryset = Member.objects.all()
     serializer_class = MemberListSerializer
+
+    def get_permissions(self):
+        if self.action in {'with_ten_absences', 'care_message_config', 'prepare_care_whatsapp'}:
+            return [IsAdminUser()]
+        return [IsAuthenticated()]
     
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -695,6 +708,7 @@ class MemberAlertViewSet(viewsets.ModelViewSet):
     
     queryset = MemberAlert.objects.all()
     serializer_class = MemberAlertSerializer
+    permission_classes = [IsAdminUser]
     
     @action(detail=False, methods=['get'])
     def unresolved(self, request):
@@ -867,6 +881,7 @@ class ContactLogViewSet(viewsets.ModelViewSet):
     
     queryset = ContactLog.objects.all()
     serializer_class = ContactLogSerializer
+    permission_classes = [IsAuthenticated]
     
     @action(detail=False, methods=['get'])
     def by_member(self, request):
@@ -909,6 +924,7 @@ class MemberAbsenteeismAlertViewSet(viewsets.ModelViewSet):
     
     queryset = MemberAbsenteeismAlert.objects.all()
     serializer_class = MemberAbsenteeismAlertSerializer
+    permission_classes = [IsAdminUser]
     
     @action(detail=False, methods=['get'])
     def unresolved(self, request):
@@ -976,6 +992,7 @@ class MemberAbsenteeismMetricViewSet(viewsets.ReadOnlyModelViewSet):
     
     queryset = MemberAbsenteeismMetric.objects.all()
     serializer_class = MemberAbsenteeismMetricSerializer
+    permission_classes = [IsAdminUser]
     
     def list(self, request, *args, **kwargs):
         """Override list to handle empty results gracefully"""

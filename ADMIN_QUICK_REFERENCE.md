@@ -5,7 +5,13 @@
 ### 1️⃣ Registration Protection
 
 **Problem**: Anyone could create admin account  
-**Solution**: Only people with invitation codes can register
+**Solution**: Only people with invitation codes can register; each invitation
+is assigned a Staff or Admin role by an administrator.
+
+- **Staff**: Services, Attendance, Members, and Reports
+- **Admin**: All application sections and invitation management
+- The role comes from the invitation, not a value submitted during registration.
+- Existing accounts keep their existing full access.
 
 **Admin Actions**:
 ```
@@ -65,13 +71,14 @@ Generate code → Share with person → They register → Get access
 
 ## Quick Workflows
 
-### Invite New Admin
+### Invite a Staff or Admin User
 
 ```
 1. POST /api/members/invitations/
-2. Send code to email
-3. They register with code
-4. Done ✓
+2. Set role to "staff" or "admin" when creating the code
+3. Send code to email
+4. They register with code
+5. Done ✓
 ```
 
 ### Onboard New Member
@@ -143,6 +150,7 @@ POST /api/members/{id}/send_qr_email/
 # Register (Updated)
 POST /api/auth/register/
   Required: invitation_code
+  Role: assigned by the invitation (not by the registration request)
 ```
 
 ---

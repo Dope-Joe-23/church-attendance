@@ -66,7 +66,7 @@ def _generate_png_card(member):
         draw.rectangle([(0, 0), (card_width, 60)], fill=header_color)
         
         # Church name in header
-        header_text = 'Membership Card - WIS'
+        header_text = 'Membership Card'
         draw.text(
             (card_width // 2, 30),
             header_text,
@@ -272,7 +272,7 @@ def _generate_pdf_card(member):
         </head>
         <body>
             <div class="card">
-                <div class="header">Membership Card - WIS</div>
+                <div class="header">Membership Card</div>
                 <div class="content">
                     <div class="field">
                         <div class="field-label">Name:</div>

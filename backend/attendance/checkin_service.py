@@ -166,7 +166,7 @@ def resolve_member(member_id):
     """
     Resolve a member by their full ID, or by the last 4 digits of their ID.
 
-    Member IDs look like WIS-2026-0001, so typing "0001" is enough. Full IDs
+    Member IDs look like MEM-YYYY-0001, so typing "0001" is enough. Full IDs
     keep working too. Returns (member, error_response) — one of them is None.
     """
     member_id = (member_id or '').strip()
@@ -182,7 +182,7 @@ def resolve_member(member_id):
     except Member.DoesNotExist:
         pass
 
-    # 2) Last-4-digits shortcut: "0001" matches WIS-2026-0001
+    # 2) Last-4-digits shortcut: "0001" matches a member ID ending in 0001
     matches = Member.objects.filter(
         member_id__iendswith=member_id,
         is_visitor=False,  # visitors are blocked from check-in anyway
@@ -192,7 +192,7 @@ def resolve_member(member_id):
         return matches.first(), None
     if count > 1:
         return None, Response(
-            {'valid': False, 'success': False, 'error': 'Multiple members share this number. Please enter your full Member ID (e.g. WIS-2026-0001).'},
+            {'valid': False, 'success': False, 'error': 'Multiple members share this number. Please enter your full Member ID (e.g. MEM-YYYY-0001).'},
             status=status.HTTP_400_BAD_REQUEST
         )
 

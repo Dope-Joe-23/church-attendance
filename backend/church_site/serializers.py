@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlparse
 
 from rest_framework import serializers
@@ -96,3 +97,23 @@ class ChurchSiteContentSerializer(StrictSerializer):
     primary_color = serializers.RegexField(r'^#[0-9a-fA-F]{6}$')
     accent_color = serializers.RegexField(r'^#[0-9a-fA-F]{6}$')
     member_form_config = serializers.JSONField(required=False, default=dict)
+
+    def validate_member_form_config(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Member form settings must be an object.')
+
+        prefix = value.get('member_id_prefix')
+        if prefix is None:
+            return value
+        if not isinstance(prefix, str):
+            raise serializers.ValidationError({
+                'member_id_prefix': 'Use 1 to 10 letters or digits.',
+            })
+
+        prefix = prefix.strip().upper()
+        if not re.fullmatch(r'[A-Z0-9]{1,10}', prefix):
+            raise serializers.ValidationError({
+                'member_id_prefix': 'Use 1 to 10 letters or digits.',
+            })
+
+        return {**value, 'member_id_prefix': prefix}

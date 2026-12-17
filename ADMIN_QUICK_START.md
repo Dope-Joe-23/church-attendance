@@ -6,7 +6,7 @@ This document shows practical examples for using the three new features.
 
 ## 1. Creating Invitation Codes
 
-### Scenario: Invite 5 New Admins
+### Scenario: Invite Staff or Admin Users
 
 ```bash
 curl -X POST http://localhost:8000/api/members/invitations/generate_bulk/ \
@@ -14,6 +14,7 @@ curl -X POST http://localhost:8000/api/members/invitations/generate_bulk/ \
   -H "Content-Type: application/json" \
   -d '{
     "count": 5,
+    "role": "staff",
     "expires_at": "2024-12-31T23:59:59Z",
     "emails": [
       "admin1@church.org",
@@ -33,6 +34,7 @@ curl -X POST http://localhost:8000/api/members/invitations/generate_bulk/ \
     {
       "code": "Ql7mK9x2R4pNvW8jB5sT",
       "email": "admin1@church.org",
+      "role": "staff",
       "is_valid": true,
       "expires_at": "2024-12-31T23:59:59Z"
     },
@@ -60,18 +62,18 @@ active_codes = [c for c in InvitationCode.objects.filter(used=False) if c.is_val
 for code in active_codes:
     if code.email:
         send_mail(
-            'Church Attendance System - Admin Invitation',
+            f'Church Attendance System - {code.get_role_display()} Invitation',
             f'''Hello,
 
-You've been invited to access the Church Attendance System as an administrator.
+You've been invited to access the Church Attendance System as {code.get_role_display()}.
 
 Your invitation code: {code.code}
 
 This code will expire on: {code.expires_at}
 
 To register:
-1. Go to {settings.FRONTEND_URL}/login
-2. Click "Register"
+1. Go to {settings.FRONTEND_URL}/register
+2. Choose "Staff/Admin Registration"
 3. Enter your invitation code
 4. Complete your registration
 
@@ -88,16 +90,20 @@ Church Administration
 
 ## 2. Member Registration Flow
 
-### Step 1: Admin Creates Invitation Codes
+### Step 1: Admin Creates Invitation Codes with a Role
 
 ```bash
 # Create 10 codes, expire in 7 days
 POST /api/members/invitations/generate_bulk/
 {
   "count": 10,
+  "role": "staff",
   "expires_at": "$(date -d '+7 days' -Iseconds)"
 }
 ```
+
+Choose `"staff"` or `"admin"` before generating the codes. The invitation fixes
+the role; it cannot be changed in the registration form.
 
 ### Step 2: Send Codes to Users
 
@@ -106,8 +112,8 @@ Email the codes or display them in admin dashboard.
 ### Step 3: User Registers
 
 **Frontend:**
-1. Go to Login page
-2. Click "Register"
+1. Go to the registration page
+2. Choose "Staff/Admin Registration"
 3. Fill in:
    - Invitation Code: (paste code)
    - Email: (their email)
@@ -117,9 +123,9 @@ Email the codes or display them in admin dashboard.
 4. Click "Register"
 
 **Result:**
-- User account created
+- User account created with the role assigned to the invitation
 - Invitation code marked as used
-- User logged in and redirected to dashboard
+- Staff are redirected to Services; Admins are redirected to Dashboard
 - QR code email sent automatically
 
 ---
@@ -166,6 +172,9 @@ POST /api/members/1/send_qr_whatsapp/
   "phone_number": "+233501234567"
 }
 ```
+
+Set `role` to `staff` or `admin`. Staff accounts can use Services, Attendance,
+Members, and Reports; Admin accounts can access all application sections.
 
 **Response:**
 ```json
@@ -281,13 +290,14 @@ Shows:
 - Which emails they're restricted to
 - Expiration dates
 
-### Generate Codes for New Admins
+### Generate a Code for a Staff or Admin Account
 
 ```bash
 POST /api/members/invitations/
 {
   "expires_at": "2024-12-31T23:59:59Z",
-  "email": "newadmin@church.org"
+  "email": "newuser@church.org",
+  "role": "staff"
 }
 ```
 

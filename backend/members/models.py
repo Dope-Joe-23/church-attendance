@@ -14,9 +14,14 @@ import hashlib
 
 class InvitationCode(models.Model):
     """Model for managing user registration invitations"""
+
+    class Role(models.TextChoices):
+        STAFF = 'staff', 'Staff'
+        ADMIN = 'admin', 'Admin'
     
     code = models.CharField(max_length=32, unique=True, db_index=True)
     email = models.EmailField(blank=True, null=True, help_text="If set, code can only be used with this email")
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.STAFF)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='invitation_codes_created')
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(help_text="Invitation code expires after this date")
@@ -36,13 +41,14 @@ class InvitationCode(models.Model):
         return secrets.token_urlsafe(24)
     
     @classmethod
-    def create_invitation(cls, created_by, email=None, days_valid=7):
+    def create_invitation(cls, created_by, email=None, days_valid=7, role=Role.STAFF):
         """Create a new invitation code"""
         code = cls.generate_code()
         expires_at = timezone.now() + timedelta(days=days_valid)
         return cls.objects.create(
             code=code,
             email=email,
+            role=role,
             created_by=created_by,
             expires_at=expires_at
         )

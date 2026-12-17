@@ -6,47 +6,25 @@ import ToastNotice from '../components/ToastNotice';
 import '../styles/components.css';
 
 const DEPARTMENT_CHOICES = [
-  { value: 'technical', label: 'Technical' },
+  { value: 'administration', label: 'Administration' },
+  { value: 'children', label: "Children's Ministry" },
   { value: 'media', label: 'Media' },
-  { value: 'echoes_of_grace', label: 'Echoes of Grace' },
-  { value: 'celestial_harmony_choir', label: 'Celestial Harmony Choir' },
-  { value: 'heavenly_vibes', label: 'Heavenly Vibes' },
-  { value: 'prayer_evangelism', label: 'Prayer and Evangelism' },
-  { value: 'visitor_care', label: 'Visitor Care' },
-  { value: 'protocol_ushering', label: 'Protocol & Ushering' },
+  { value: 'music', label: 'Music' },
+  { value: 'outreach', label: 'Outreach' },
+  { value: 'ushering', label: 'Ushering' },
+  { value: 'worship', label: 'Worship' },
+  { value: 'youth', label: 'Youth Ministry' },
 ];
 
-const CLASS_CHOICES = [
-  { value: 'no_class', label: 'No Class' },
-  { value: 'airport', label: 'Airport' },
-  { value: 'abesim', label: 'Abesim' },
-  { value: 'old_abesim', label: 'Old Abesim' },
-  { value: 'asufufu_adomako', label: 'Asufufu / Adomako' },
-  { value: 'baakoniaba', label: 'Baakoniaba' },
-  { value: 'berlin_top_class_1', label: 'Berlin Top class 1' },
-  { value: 'berlin_top_class_2', label: 'Berlin Top class 2' },
-  { value: 'penkwase_class_1', label: 'Penkwase class 1' },
-  { value: 'penkwase_class_2', label: 'Penkwase class 2' },
-  { value: 'mayfair', label: 'Mayfair' },
-  { value: 'odumase', label: 'Odumase' },
-  { value: 'new_dormaa_kotokrom', label: 'New Dormaa / Kotokrom' },
-  { value: 'dumasua', label: 'Dumasua' },
-  { value: 'fiapre_class_1', label: 'Fiapre Class 1' },
-  { value: 'fiapre_class_2', label: 'Fiapre Class 2' },
-  { value: 'magazine', label: 'Magazine' },
-  { value: 'town_centre', label: 'Town Centre' },
-  { value: 'newtown_estate', label: 'Newtown/Estate' },
-  { value: 'distance', label: 'Distance' },
-];
+const CLASS_CHOICES = [];
 
 const COMMITTEE_CHOICES = [
-  { value: 'finance', label: 'Finance' },
   { value: 'audit', label: 'Audit' },
-  { value: 'project', label: 'Project' },
-  { value: 'life_builders', label: 'Life Builders' },
-  { value: 'health', label: 'Health' },
+  { value: 'events', label: 'Events' },
+  { value: 'finance', label: 'Finance' },
+  { value: 'outreach', label: 'Outreach' },
+  { value: 'projects', label: 'Projects' },
   { value: 'welfare', label: 'Welfare' },
-  { value: 'harvest', label: 'Harvest' },
 ];
 
 const SEX_CHOICES = [
